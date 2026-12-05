@@ -2,6 +2,22 @@
 
 What changed for people using bbkOS dots, newest first. Update with `git pull && ./install.sh --no-packages` (see "Update" in the README).
 
+## 2026-12-05
+
+### New
+
+- **Recent files on the rail.** A small "Recent files" card at the far end of the stage rail, just before the tiled/stage switch. Hover it and your 10 newest downloads, screenshots and screen recordings fan out in a column with small previews; drag one into any app (a chat, a browser upload, a file manager) or click it to open it. Downloads still being written are not shown. Turn it on in Settings > bbkOS > Rail and pinned apps, "Recent files" (off by default). It watches your Downloads folder and the screenshot and recording folders set in Settings.
+- **Extract an archive into its own folder.** `bbkos-extract` unpacks a zip, tar, 7z or rar next to it into a folder named after it (`a.zip` → `a/`). To make it what a double-click does in Thunar: `xdg-mime default bbkos-extract.desktop application/zip` (and the same for the other archive types you use).
+- **`bbkos-check` warns when Quickshell runs on a newer Qt than it was built with.** This happens for a while after an Arch Qt update and can crash the shell; the check says to update again once Arch's rebuilt quickshell arrives and restart it.
+
+### Changed
+
+- **X11 apps are no longer blurry at a fractional scale** (XWayland `force_zero_scaling`). Some X11 apps may look smaller; they can be scaled in their own settings.
+
+### Fixed
+
+- **Notifications that ask for a timeout now close on time.** A sender's timeout was read as seconds instead of milliseconds, so such a toast (for example the text-recognition result) never closed.
+
 ## 2026-11-19
 
 ### Fixed

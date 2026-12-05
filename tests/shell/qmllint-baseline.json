@@ -1,7 +1,7 @@
 {
   "Theme.qml": {
-    "import": 3,
-    "unqualified": 43
+    "import": 5,
+    "unqualified": 44
   },
   "components/ActionPicker.qml": {
     "import": 2,
@@ -195,9 +195,9 @@
     "unresolved-type": 1
   },
   "modules/bar/Workspaces.qml": {
-    "import": 2,
+    "import": 4,
     "required": 2,
-    "unqualified": 6,
+    "unqualified": 7,
     "unresolved-type": 1
   },
   "modules/clipboard/Clipboard.qml": {
@@ -212,14 +212,14 @@
     "unqualified": 23
   },
   "modules/frame/ScreenFrame.qml": {
-    "import": 2,
+    "import": 4,
     "uncreatable-type": 1,
-    "unqualified": 8
+    "unqualified": 9
   },
   "modules/launcher/Launcher.qml": {
-    "import": 4,
+    "import": 6,
     "missing-property": 14,
-    "unqualified": 24
+    "unqualified": 27
   },
   "modules/launcher/MenuWindow.qml": {
     "import": 20,
@@ -252,10 +252,10 @@
     "unqualified": 41
   },
   "modules/osd/Osd.qml": {
-    "import": 9,
+    "import": 11,
     "missing-property": 1,
     "uncreatable-type": 1,
-    "unqualified": 33,
+    "unqualified": 35,
     "unresolved-type": 1
   },
   "modules/panels/AudioPanel.qml": {
@@ -301,10 +301,10 @@
     "unresolved-type": 4
   },
   "modules/panels/Panels.qml": {
-    "import": 1,
+    "import": 3,
     "missing-property": 1,
     "uncreatable-type": 1,
-    "unqualified": 91
+    "unqualified": 96
   },
   "modules/panels/PowerPanel.qml": {
     "import": 3,
@@ -476,7 +476,7 @@
     "unqualified": 20
   },
   "modules/settings/PageRail.qml": {
-    "import": 9,
+    "import": 10,
     "unused-imports": 1
   },
   "modules/settings/PageReset.qml": {
@@ -546,11 +546,22 @@
     "unqualified": 27,
     "unresolved-type": 4
   },
+  "modules/stage/StackFan.qml": {
+    "import": 4,
+    "missing-property": 4,
+    "unqualified": 58,
+    "unresolved-type": 3
+  },
+  "modules/stage/StackTile.qml": {
+    "import": 1,
+    "unqualified": 22,
+    "unresolved-type": 2
+  },
   "modules/stage/Stage.qml": {
-    "import": 13,
+    "import": 15,
     "missing-property": 4,
     "uncreatable-type": 1,
-    "unqualified": 91
+    "unqualified": 106
   },
   "modules/stage/StageCard.qml": {
     "import": 1,
@@ -575,10 +586,10 @@
     "unqualified": 2
   },
   "modules/toast/Toast.qml": {
-    "import": 10,
+    "import": 12,
     "missing-property": 1,
     "uncreatable-type": 1,
-    "unqualified": 29,
+    "unqualified": 31,
     "unresolved-type": 3
   },
   "modules/wallpaper/Wallpaper.qml": {
@@ -588,7 +599,8 @@
     "unqualified": 5
   },
   "services/ActiveWindow.qml": {
-    "import": 1
+    "import": 3,
+    "unqualified": 4
   },
   "services/Audio.qml": {
     "import": 1,
@@ -614,7 +626,7 @@
   "services/Dock.qml": {
     "import": 3,
     "missing-property": 7,
-    "unqualified": 3
+    "unqualified": 4
   },
   "services/KeybindStore.qml": {
     "import": 1
@@ -626,7 +638,8 @@
   },
   "services/Media.qml": {
     "import": 1,
-    "missing-property": 2
+    "missing-property": 2,
+    "unqualified": 1
   },
   "services/Net.qml": {
     "import": 1,
@@ -638,7 +651,8 @@
     "missing-property": 5
   },
   "services/PanelState.qml": {
-    "import": 1
+    "import": 1,
+    "unqualified": 2
   },
   "services/Power.qml": {
     "import": 1,
@@ -653,6 +667,11 @@
     "import": 1,
     "missing-property": 4
   },
+  "services/RecentFiles.qml": {
+    "import": 1,
+    "missing-property": 3,
+    "unqualified": 7
+  },
   "services/Record.qml": {
     "import": 1
   },
@@ -666,7 +685,8 @@
   },
   "services/StageState.qml": {
     "import": 1,
-    "missing-property": 1
+    "missing-property": 1,
+    "unqualified": 3
   },
   "services/ThemeStore.qml": {
     "import": 1

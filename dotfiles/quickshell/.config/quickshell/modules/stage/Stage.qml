@@ -42,6 +42,15 @@ Scope {
             return JSON.stringify({ on: Dock.on, apps: Dock.apps, running: Dock.running, alignBar: Dock.alignBar,
                                     resolved: rails.instances.length > 0 ? rails.instances[0].panel.dockResolved() : [] })     // the pins whose tile found its desktop entry
         }
+        // Test hook: the recent-files stack's list (services/RecentFiles.qml).
+        function recentrecheck(): void { RecentFiles.recheck() }
+        // Test hook: hold the first screen's recent-files fan open (true) or let it close (false), as a hover would.
+        function stackfan(on: bool): void { if (rails.instances.length > 0) rails.instances[0].panel.stackItem.fan.forced = on }       // what hovering the tile does first
+        // Test hook: hold list changes as a running drag does (true), or let them through (false).
+        function recenthold(on: bool): void { RecentFiles.dragging = on }
+        function recent(): string {
+            return JSON.stringify({ on: RecentFiles.on, folders: RecentFiles.folders, items: RecentFiles.items, version: RecentFiles.version, born: RecentFiles.born() })
+        }
         function status(): string {
             const out = []
             for (let i = 0; i < rails.instances.length; i++) {
@@ -52,7 +61,11 @@ Scope {
                            body: { x: r.railStrip.x, y: r.railStrip.y, width: r.railStrip.width, height: r.railStrip.height },
                            style: { radius: r.bodyRadius, blur: r.blurActive, pills: Theme.barPills },
                            tile: r.tile, padding: r.padding, dockSize: { width: r.dockWidth, height: r.dockHeight },
-                           switchRect: { x: r.switchItem.x, y: r.switchItem.y, width: r.switchItem.width, height: r.switchItem.height } })
+                           switchRect: { x: r.switchItem.x, y: r.switchItem.y, width: r.switchItem.width, height: r.switchItem.height },
+                           gap: r.gap,
+                           stackRect: { x: r.stackItem.x, y: r.stackItem.y, width: r.stackItem.width, height: r.stackItem.height, visible: r.stackItem.visible },
+                           fan: { open: r.stackItem.fan.open, count: r.stackItem.fan.shownCount },
+                           stackLabel: r.stackItem.label, stackPreview: r.stackItem.preview })
             }
             return JSON.stringify({ enabled: root.enabled, overrides: StageState.overrides, screens: out })
         }
@@ -218,6 +231,12 @@ Scope {
                 // bottom one, where the rail is only one tile across.
                 readonly property real switchLen: sideRail ? tile : 2 * tile + gap
                 readonly property real switchRoom: switchLen + gap  // the switch and the gap before it, at the end of the rail
+                // The recent-files card (StackTile, stage.recentFiles) just before the switch, the switch's size (a small labelled card
+                // since 2026-12-05; it was a square preview of the newest file). endRoom is everything kept clear at the far end.
+                property alias stackItem: stackTile
+                readonly property bool stackShown: root.opt("recentFiles", false) === true
+                readonly property real stackLen: switchLen
+                readonly property real endRoom: switchRoom + (stackShown ? stackLen + gap : 0)
                 readonly property real dockWidth: dockGrid.width
                 readonly property real dockHeight: dockGrid.height
                 // A pinned app's tile: focus its window when it has one, start it otherwise.
@@ -275,7 +294,7 @@ Scope {
                 readonly property rect bodyRect: {
                     const b = Geo.body({ edge: position, hug: hug, align: align, float: float, thickness: railThick,
                                          windowLength: sideRail ? win.height : win.width,
-                                         contentLength: (sideRail ? content.height : content.width) + 2 * padding + switchRoom, px: px })
+                                         contentLength: (sideRail ? content.height : content.width) + 2 * padding + endRoom, px: px })
                     return Qt.rect(b.x, b.y, b.width, b.height)
                 }
                 // Where the body sits on its screen, in logical pixels: what the blur looks at (the bar's own arithmetic, Bar.qml bodyStrip).
@@ -343,8 +362,8 @@ Scope {
                     Flickable {
                         id: flick
                         anchors.fill: parent
-                        anchors.bottomMargin: win.sideRail ? win.switchRoom : 0      // the stage switch has the far end
-                        anchors.rightMargin: win.sideRail ? 0 : win.switchRoom
+                        anchors.bottomMargin: win.sideRail ? win.endRoom : 0      // the recent-files tile and the stage switch have the far end
+                        anchors.rightMargin: win.sideRail ? 0 : win.endRoom
                         contentWidth: win.sideRail ? width : Math.max(width, content.width + 2 * win.padding)
                         contentHeight: win.sideRail ? Math.max(height, content.height + 2 * win.padding) : height
                         flickableDirection: win.sideRail ? Flickable.VerticalFlick : Flickable.HorizontalFlick
@@ -393,6 +412,17 @@ Scope {
                                 StageCard { rail: win }
                             }
                         }
+                    }
+
+                    // The recent-files tile, one gap before the switch (stage.recentFiles; docs/modules/dock.md).
+                    StackTile {
+                        id: stackTile
+                        rail: win
+                        visible: win.stackShown
+                        x: win.sideRail ? win.padding : body.width - win.padding - win.switchLen - win.gap - win.stackLen
+                        y: win.sideRail ? body.height - win.padding - win.switchLen - win.gap - win.stackLen : win.padding
+                        width: win.sideRail ? win.crossSize : win.stackLen
+                        height: win.sideRail ? win.stackLen : win.crossSize
                     }
 
                     // Stage mode for this workspace, at the far end of the rail (the bottom of a side rail, the right end of a top or

@@ -43,7 +43,7 @@ switch in the workspace overview's header when the overview was removed; a first
 changed with the state, and the owner asked for both icons. Far end: the bottom of a left or right rail, the right end of
 a top or bottom one, and the end of the contents on a hugging rail. On a side rail it is one tile long and the rail's
 inside wide, the two icons across; a top or bottom rail is only one tile across, so there it is two tiles and a gap long
-(`switchLen`). That room and a gap (`switchRoom`) are kept free at the end, so cards never run under it. Grid mode: a cell
+(`switchLen`). That room and a gap (`switchRoom`) are kept free at the end, so cards never run under it; since 2026-12-05 the recent-files tile (`stage.recentFiles`, `dock.md` "Recent files stack") sits one gap before the switch, and `endRoom` (both, with their gaps) is what is kept free. Grid mode: a cell
 with the hairline edge and the windows' corner radius, like the pinned tiles; otherwise its own pill. It shows only where
 the rail does: with pinned apps off the rail is hidden on a workspace that is not in stage mode, so there `Super+Alt+S` or
 the menu turns it on (owner's choice, 2026-10-31). Test hook: `qs ipc call stage stageswitch true|false` (a click on that

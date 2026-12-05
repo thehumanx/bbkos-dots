@@ -99,7 +99,7 @@ notification had replaced the first (it had not; tracked again when sent fast).
 `Notifs.cfg`: `position` (auto = the bar's end corner, or top-right, top-left, bottom-right, bottom-left; the stack, its
 shadow room and the slide-in side follow; the bar side clears the bar by 8 px, the screen-edge sides keep the windows' margin
 `windows.gapsOut` so the cards line up with the windows, 2026-10-31), `timeout` (2 to 30 s, default 6, the time for popups whose sender gave none),
-`senderTimeout` (on: the sender's own time wins; off: every popup uses `timeout`), `criticalSticky` (on: a critical popup stays
+`senderTimeout` (on: the sender's own time wins, read as milliseconds as the spec says; off: every popup uses `timeout`), `criticalSticky` (on: a critical popup stays
 until closed, as before; off: it expires like the rest), `maxPopups` (1 to 10, default 5), `historySize` (20 to 500 step 20,
 default 100: the cap of the bell's list), `showPictures` (attached screenshots and logos), `mutedApps` (below). The page also has the Do not disturb
 switch (the same `Notifs.dnd` as the panel). Reference: GNOME, COSMIC and DankMaterialShell notification pages. Not done: a notification sound, popup width, "always show" rules.

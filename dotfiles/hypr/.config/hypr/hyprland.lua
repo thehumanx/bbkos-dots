@@ -218,6 +218,12 @@ hl.config({
 ----------------
 
 hl.config({
+    xwayland = {
+        force_zero_scaling = true,       -- owner request 2026-12-02: X11 apps are not scaled up by Hyprland (they render at native size, sharp)
+    },
+})
+
+hl.config({
     misc = {
         force_default_wallpaper = 0,     -- bbkOS: no mascot wallpapers (no wallpaper daemon until phase 3)
         disable_hyprland_logo   = true,

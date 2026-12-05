@@ -72,6 +72,7 @@ Find the doc for your topic here, then read it in full before changing anything 
 - `bbkos-clip-store`: bbkos-clip-store [text|image]: called by `wl-paste --watch` (cliphist.service runs one watcher for text and one for images) with the new clipboard content on s…
 - `bbkos-defaults`: default apps for links, folders, images, video, music, PDFs, text and mail (docs/modules/settings-app.md)
 - `bbkos-display`: per-monitor scale, mode and layout (see docs/modules/displays.md)
+- `bbkos-extract`: bbkos-extract FILE...: extract each archive into a new folder named after it, next to the archive, no window (bsdtar, no File Roller dialog) (a double-click on…
 - `bbkos-idle`: starts hypridle (the user unit's ExecStart)
 - `bbkos-kernel-notes`: for pending kernel updates, print the version jump and the kernel.org changelog link
 - `bbkos-keybinds`: edit, render and apply the Hyprland keybindings (see docs/specs/2026-10-19-keybindings-design.md)

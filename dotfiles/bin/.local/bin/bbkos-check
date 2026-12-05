@@ -6,7 +6,8 @@
 #   BBKOS_QS_DIR (Quickshell config for the QML import audit) override the default paths;
 #   BBKOS_CHECK_ONLY=theme runs only the theme engine section, BBKOS_CHECK_ONLY=kernel only the running-kernel check,
 #   BBKOS_CHECK_ONLY=crashes only the coredump check, BBKOS_CHECK_ONLY=hyprload only the generated-file load record
-#   (BBKOS_HYPR_LOAD_ERRORS overrides its path); the other checks need the live session.
+#   (BBKOS_HYPR_LOAD_ERRORS overrides its path), BBKOS_CHECK_ONLY=qtbuild only the Quickshell/Qt build check (BBKOS_QS_LOG: a
+#   file with the log text instead of this run's journal); the other checks need the live session.
 set -u
 
 failures=0
@@ -119,6 +120,22 @@ check_hypr_load() {
     else fail "hyprland could not load a generated file (fix it, then hyprctl reload):"; head -5 "$f" | cut -c1-300 | sed 's/^/          /'; fi
 }
 
+# Quickshell uses Qt's private API, so it must run on the Qt it was built with. Arch rebuilds it after each Qt update; until that
+# rebuild is installed AND Quickshell restarted, it warns at start ("built against Qt X but the system has updated to Qt Y").
+# Read from this service run's log, so a rebuild installed without a restart still shows. (2026-12-05: Qt 6.12.1 under a build
+# for 6.12.0 went unnoticed here for a day.)
+check_qt_build() {
+    local log line
+    if [ -n "${BBKOS_QS_LOG:-}" ]; then log=$(cat "$BBKOS_QS_LOG" 2>/dev/null)
+    else
+        local inv; inv=$(systemctl --user show quickshell.service -p InvocationID --value 2>/dev/null)
+        log=$(journalctl --user "_SYSTEMD_INVOCATION_ID=$inv" --no-pager -q -o cat 2>/dev/null)
+    fi
+    line=$(printf '%s\n' "$log" | grep -o 'built against Qt [0-9.]* but the system has updated to Qt [0-9.]*' | head -1)
+    if [ -z "$line" ]; then ok "quickshell runs on the Qt it was built with"
+    else fail "quickshell ${line/the system has updated to/runs on} (crash risk): wait for Arch's rebuilt quickshell (bbkos-update), then systemctl --user restart quickshell"; fi
+}
+
 echo "bbkos-check $(date '+%F %H:%M')"
 
 case "${BBKOS_CHECK_ONLY:-}" in
@@ -127,7 +144,8 @@ case "${BBKOS_CHECK_ONLY:-}" in
     kernel) check_kernel; finish ;;
     crashes) check_crashes; finish ;;
     hyprload) check_hypr_load; finish ;;
-    *) fail "unknown BBKOS_CHECK_ONLY value '${BBKOS_CHECK_ONLY}' (only: theme, kernel, crashes, hyprload)"; finish ;;
+    qtbuild) check_qt_build; finish ;;
+    *) fail "unknown BBKOS_CHECK_ONLY value '${BBKOS_CHECK_ONLY}' (only: theme, kernel, crashes, hyprload, qtbuild)"; finish ;;
 esac
 
 # 1. Unmerged package config files: merge with `pacdiff`.
@@ -154,6 +172,7 @@ done
 qs_inv=$(systemctl --user show quickshell.service -p InvocationID --value 2>/dev/null)
 qs_errors=$(journalctl --user "_SYSTEMD_INVOCATION_ID=$qs_inv" -p err --no-pager -q 2>/dev/null | wc -l)
 if [ "$qs_errors" -eq 0 ]; then ok "quickshell logged no errors in this run"; else fail "quickshell logged $qs_errors error line(s): journalctl --user _SYSTEMD_INVOCATION_ID=$qs_inv -p err"; fi
+check_qt_build
 
 check_crashes
 

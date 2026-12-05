@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# bbkos-extract FILE...: extract each archive into a new folder named after it,
+# next to the archive, no window (bsdtar, no File Roller dialog) (a double-click on a zip in Thunar; docs/modules/desktop-tools.md).
+for f in "$@"; do
+  [ -f "$f" ] || continue
+  dir=$(dirname -- "$f"); name=$(basename -- "$f")
+  name=${name%.*}; name=${name%.tar}          # a.tar.gz -> a
+  dest="$dir/$name"; n=2
+  while [ -e "$dest" ]; do dest="$dir/$name ($n)"; n=$((n + 1)); done
+  mkdir -p -- "$dest" && bsdtar -xf "$f" -C "$dest" \
+    || { rm -rf -- "$dest"; notify-send -u critical "Extract failed" "$f"; }
+done

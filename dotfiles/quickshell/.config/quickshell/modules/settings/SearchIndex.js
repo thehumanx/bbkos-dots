@@ -6,6 +6,7 @@ var ROWS = [
     {"label": "Grid mode", "hint": "Flat cells with no gaps, no rounded corners and hairline borders, on the bar, windows and stage previews. Overrides the gap, radius and shadow settings while on; your values return when it is off", "section": "", "place": "bbkos/grid", "where": "bbkOS › Grid mode"},
     {"label": "Round popups and controls in grid mode", "hint": "Grid mode keeps the corners of popups, buttons and controls rounded; the bar, windows and stage previews stay square", "section": "", "place": "bbkos/grid", "where": "bbkOS › Grid mode"},
     {"label": "Pinned apps", "hint": "App tiles at the start of the rail, on every workspace", "section": "", "place": "bbkos/rail", "where": "bbkOS › Rail and pinned apps"},
+    {"label": "Recent files", "hint": "Your newest downloads, screenshots and recordings at the end of the rail; hover to fan them out, drag one into any app", "section": "", "place": "bbkos/rail", "where": "bbkOS › Rail and pinned apps"},
     {"label": "Side", "hint": "", "section": "", "place": "bbkos/rail", "where": "bbkOS › Rail and pinned apps"},
     {"label": "Thickness", "hint": "Of a side rail; on the top or bottom the rail is one row of tiles", "section": "", "place": "bbkos/rail", "where": "bbkOS › Rail and pinned apps"},
     {"label": "Hug its contents", "hint": "Only as long as its tiles and cards, like a hugging bar", "section": "", "place": "bbkos/rail", "where": "bbkOS › Rail and pinned apps"},

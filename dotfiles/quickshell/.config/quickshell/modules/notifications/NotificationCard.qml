@@ -96,7 +96,8 @@ Rectangle {
     Timer {
         readonly property var cfg: Notifs.cfg
         running: (!card.critical || cfg.criticalSticky === false)
-        interval: (cfg.senderTimeout ?? true) && card.modelData.expireTimeout > 0 ? card.modelData.expireTimeout * 1000 : (cfg.timeout ?? 6) * 1000
+        // expireTimeout arrives in milliseconds (freedesktop spec, measured 2026-12-02), not seconds
+        interval: (cfg.senderTimeout ?? true) && card.modelData.expireTimeout > 0 ? card.modelData.expireTimeout : (cfg.timeout ?? 6) * 1000
         onTriggered: card.modelData.expire()
     }
 

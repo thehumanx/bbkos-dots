@@ -16,7 +16,7 @@ a 14-inch MacBook Pro is about 254 PPI and its screenshots have twice the pixel 
 screen's pixels 1:1 (measured: a `grim` PNG is 1920x1200 with hard pixel edges; omasnap's full-screen export is the same size and
 identical to `grim` on the pixels that did not change between the captures, 99.86% of 1.79 million). No tool adds detail the
 panel does not draw. At a fractional scale (1.25, 1.5) XWayland apps are upscaled by the compositor and look soft in any
-screenshot (`xwayland:force_zero_scaling` is false); the scale is 1.0 today. Not built: a 2x capture on a headless output.
+screenshot (`xwayland:force_zero_scaling` was false then; it is true since 2026-12-02, so XWayland apps are no longer compositor-upscaled); the scale is 1.0 today. Not built: a 2x capture on a headless output.
 
 ## Screenshots: omasnap
 

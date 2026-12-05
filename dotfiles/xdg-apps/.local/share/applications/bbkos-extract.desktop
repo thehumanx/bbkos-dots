@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Extract to folder
+Comment=Extract an archive into a folder named after it
+Exec=bbkos-extract %F
+Icon=file-roller
+NoDisplay=true
+MimeType=application/zip;application/x-zip;application/x-zip-compressed;application/x-tar;application/x-compressed-tar;application/x-xz-compressed-tar;application/x-bzip-compressed-tar;application/gzip;application/x-7z-compressed;application/vnd.rar;application/x-rar;

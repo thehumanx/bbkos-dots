@@ -132,7 +132,8 @@
     "dock": false,
     "dockApps": [],
     "railHug": false,
-    "railAlign": "start"
+    "railAlign": "start",
+    "recentFiles": false
   },
   "capture": {
     "autosave": false,

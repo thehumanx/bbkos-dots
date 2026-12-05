@@ -103,6 +103,12 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual((g["stage"]["railPadding"], g["stage"]["cardGap"]), (8, 8))
         self.assertEqual((s["stage"]["railPadding"], s["stage"]["cardGap"]), (12, 12))                  # the saved values stay
 
+    def test_recent_files_is_off_by_default_and_grid_mode_leaves_it(self):
+        self.assertIs(S.DEFAULTS["stage"]["recentFiles"], False)
+        self.assertNotIn("recentFiles", S.GRID_OVERRIDES.get("stage", {}))
+        self.assertIs(S.effective(S.set_value(S.DEFAULTS, "shell.gridMode", "true"))["stage"]["recentFiles"], False)
+        self.assertIs(S.set_value(S.DEFAULTS, "stage.recentFiles", "true")["stage"]["recentFiles"], True)
+
     def test_dock_apps_are_a_cleaned_list_of_names(self):
         s = S.set_value(S.DEFAULTS, "stage.dockApps", "kitty,org.xfce.Thunar")
         self.assertEqual(s["stage"]["dockApps"], ["kitty", "org.xfce.Thunar"])

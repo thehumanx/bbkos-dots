@@ -89,6 +89,9 @@ STAGE_DEFAULTS = {
     # The rail hugs its contents like shell.barHug (only as long as its tiles and cards). railAlign: where the tiles and cards
     # sit along a full-length rail, and where a hugging rail sits along its edge.
     "railHug": False, "railAlign": "start",
+    # Recent files (modules/stage/StackTile.qml, docs/modules/dock.md): the newest downloads, screenshots and recordings in a tile
+    # at the end of the rail; hover fans them out to drag into any app. Not forced by grid mode.
+    "recentFiles": False,
 }
 
 # Screenshots (omasnap, docs/modules/capture.md): written into ~/.config/omasnap/omasnap.conf by `bbkos-theme apply`.
@@ -388,6 +391,7 @@ RANGES = {
     "stage.animations": ("bool",),
     "stage.dock": ("bool",),
     "stage.dockApps": ("applist",),
+    "stage.recentFiles": ("bool",),
     "stage.railHug": ("bool",),
     "stage.railAlign": ("enum", STAGE_ALIGNS),
     **{f"lock.{e}Show": ("bool",) for e in LOCK_ELEMENTS},

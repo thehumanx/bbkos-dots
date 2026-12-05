@@ -12,6 +12,7 @@ SettingsPage {
 
     SettingsSection {
         SettingToggle { label: "Pinned apps"; hint: "App tiles at the start of the rail, on every workspace"; key: "stage.dock" }
+        SettingToggle { label: "Recent files"; hint: "Your newest downloads, screenshots and recordings at the end of the rail; hover to fan them out, drag one into any app"; key: "stage.recentFiles" }
         SettingChoice { label: "Side"; key: "stage.railPosition"; model: [{ value: "left", label: "Left" }, { value: "right", label: "Right" }, { value: "top", label: "Top" }, { value: "bottom", label: "Bottom" }] }
         SettingSlider { label: "Thickness"; hint: "Of a side rail; on the top or bottom the rail is one row of tiles"; key: "stage.railWidth"; from: 100; to: 320; step: 10; suffix: " px" }
         SettingToggle { label: "Hug its contents"; hint: "Only as long as its tiles and cards, like a hugging bar"; key: "stage.railHug" }
