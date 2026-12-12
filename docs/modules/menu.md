@@ -38,8 +38,14 @@ Delete on an app or web app turns the row red ("Press Delete again to uninstall 
 terminal (class `bbkos-tui-uninstall`), where pacman lists the package, the dependencies nothing else needs (`-s`) and
 their saved configs (`-n`) and asks its own Y/n, so the owner sees exactly what goes before anything is removed (pacman
 refuses on its own to remove what another package still requires); a Flatpak app runs `flatpak uninstall` and then
-`flatpak uninstall --unused`. Refused, with a notification and nothing deleted: entries no package manager owns (the
-owner's Zen from a tarball) and the packages bbkOS runs on (`quickshell hyprland uwsm kitty thunar vivaldi greetd
+`flatpak uninstall --unused`. Since 2026-12-12 an AppImage (an entry in `~/.local/share/applications` whose `Exec` or
+`TryExec` is an `.AppImage` file in the home folder, as AppImageLauncher writes them) is removed with its data: the
+floating terminal lists the AppImage, the entry, its `appimagekit_*` icons and the folders in `~/.config`,
+`~/.local/share`, `~/.cache` and `~/.local/state` named exactly after the entry's `StartupWMClass` or `Name` (the " (1)"
+suffix AppImageLauncher adds is dropped, case is ignored), with their sizes, and deletes them only after `y`; names
+bbkOS uses (the protected packages, `bbkos`, `hypr`, `applications`, `icons` and the like) never match. Folders under
+other names (a reverse-domain id such as `com.example.app`) are not found and stay. Refused, with a notification and
+nothing deleted: entries no package manager owns and that are not AppImages (the owner's Zen from a tarball) and the packages bbkOS runs on (`quickshell hyprland uwsm kitty thunar vivaldi greetd
 pipewire wireplumber networkmanager`, and since 2026-10-28 the tools the shell and the `bbkos-*` commands call: `hyprlock
 hypridle hyprsunset grim slurp cliphist wl-clipboard bluez bluez-utils ddcutil matugen brightnessctl
 power-profiles-daemon upower fish stow inotify-tools mpv socat jq libnotify gpu-screen-recorder tesseract

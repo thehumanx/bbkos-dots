@@ -18,8 +18,12 @@ handler, newest first. It is not a view over Quickshell's live list.
 - `transient` notifications bypass the history (the spec says they must not be persisted).
 - On a shell reload Quickshell re-emits live notifications with `lastGeneration = true`; those are skipped, so they
   do not appear twice.
-- Notification **replacements** (`replacesId`) update Quickshell's live object without emitting `notification`
-  again, so the history keeps the original text. This is a known limitation, not a rendering bug.
+- Notification **replacements** (`replacesId`, `notify-send -r ID`) update Quickshell's live object in place without
+  emitting `notification` again (seen live 2026-12-10: the popup showed the new text, no second history entry). The
+  history entry follows the live object's `summary`, `body` and `urgency` (`Notifs._refresh`, connected in
+  `onNotification`); before that it kept the first text.
+- `Notifs.resolve(appName)` closes an app's live popups and marks its history entries read, for a warning that no
+  longer holds (the battery alerts when the charger goes in, `panels.md` "Battery alerts").
 - History is capped at 100 entries by default (`notifications.historySize`, 20 to 500, the Notifications settings page). With more, the oldest is dropped (the unread count follows).
 - History is written to `$XDG_STATE_HOME/quickshell/by-shell/<shell-id>/notifications.json`, next to the shell's
   screen-time totals (`ScreenTime.qml`). The path is per shell config, so it survives a shell restart and a reboot.

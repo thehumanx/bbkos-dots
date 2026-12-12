@@ -103,5 +103,67 @@ class RootHelperTest(unittest.TestCase):
         self.assertLess(text.index('modprobe -r "$module" ||'), text.index('modprobe "$module" ||'))
 
 
+class RootHelperRunTest(unittest.TestCase):
+    """Runs a copy of the root helper with fake modinfo and modprobe on PATH, its lock in a temp dir and a fake
+    /proc/bus/input/devices, so the branches run without root and without touching the real driver."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        self.bin = self.dir / "bin"
+        self.bin.mkdir()
+        self.log = self.dir / "calls.log"
+        self.devices = self.dir / "devices"
+        self.devices.write_text('N: Name="SYNA2BA6:00 06CB:CEF5 Touchpad"\n')
+        text = HELPER.read_text()
+        text = text.replace("export PATH=/usr/bin:/bin", f"export PATH={self.bin}:/usr/bin:/bin")
+        text = text.replace("/run/bbkos-touchpad-reload.lock", str(self.dir / "lock"))
+        text = text.replace("/proc/bus/input/devices", str(self.devices))
+        text = text.replace("sleep ", ": ")
+        self.assertNotIn("/run/", text)
+        self.helper = self.dir / "helper"
+        self.helper.write_text(text)
+        self.helper.chmod(0o755)
+
+    def fake(self, name, rc):
+        p = self.bin / name
+        p.write_text(f'#!/bin/sh\necho "{name} $*" >> {self.log}\nexit {rc}\n')
+        p.chmod(0o755)
+
+    def run_helper(self):
+        r = subprocess.run([str(self.helper)], capture_output=True, text=True, timeout=20)
+        calls = self.log.read_text().splitlines() if self.log.exists() else []
+        return r, calls
+
+    def test_missing_module_files_touch_nothing_and_ask_for_a_reboot(self):
+        self.fake("modinfo", 1)
+        self.fake("modprobe", 0)
+        r, calls = self.run_helper()
+        self.assertEqual(r.returncode, 4)
+        self.assertIn("Reboot", r.stderr)
+        self.assertFalse([c for c in calls if c.startswith("modprobe")])
+
+    def test_normal_reload_removes_then_loads(self):
+        self.fake("modinfo", 0)
+        self.fake("modprobe", 0)
+        r, calls = self.run_helper()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("touchpad is back", r.stdout)
+        self.assertEqual([c for c in calls if c.startswith("modprobe")],
+                         ["modprobe -r i2c_hid_acpi", "modprobe i2c_hid_acpi"])
+
+    def test_failed_remove_is_not_reported_as_a_fix(self):
+        self.fake("modinfo", 0)
+        (self.bin / "modprobe").write_text(f'#!/bin/sh\necho "modprobe $*" >> {self.log}\n'
+                                           '[ "$1" = -r ] && exit 1\nexit 0\n')
+        (self.bin / "modprobe").chmod(0o755)
+        r, calls = self.run_helper()
+        self.assertEqual(r.returncode, 1)
+        self.assertNotIn("touchpad is back", r.stdout)
+        self.assertIn("not reloaded", r.stderr)
+        self.assertIn("modprobe i2c_hid_acpi", calls)  # still loaded again, the safety rule
+
+
 if __name__ == "__main__":
     unittest.main()

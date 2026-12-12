@@ -6,6 +6,7 @@
 # Runs as root through a sudoers rule that allows exactly this file and no arguments. It is ONE self-contained file
 # installed root-owned: it must not read anything the owner can write, and it takes no arguments and no environment.
 # Exit 0: touchpad is back. 1: it did not come back. 2: arguments given. 3: another reload is running.
+# 4: the driver files for the running kernel are missing (kernel updated, not rebooted); nothing was touched.
 # The driver is always loaded again, even when removing it failed, so a failure never leaves the machine without a
 # touchpad. The touchscreen shares the driver and is reset too.
 export PATH=/usr/bin:/bin
@@ -19,12 +20,25 @@ flock -n 9 || { echo "another reload is running" >&2; exit 3; }
 
 touchpad_present() { grep -q 'Touchpad' /proc/bus/input/devices; }
 
-modprobe -r "$module" || echo "could not remove $module; loading it anyway" >&2
+# After a kernel update the running kernel's module files are gone until a reboot: the driver stays loaded, but it
+# could not be loaded again once removed. Touch nothing and say so (seen 2026-12-11, 7.3.6 running, 7.3.8 installed).
+if ! modinfo -n "$module" >/dev/null 2>&1; then
+    echo "the kernel was updated: the driver files for the running kernel ($(uname -r)) are gone, so the driver" \
+         "cannot be reloaded; nothing was changed. Reboot to bring the touchpad back" >&2
+    exit 4
+fi
+
+removed=1
+modprobe -r "$module" || { removed=0; echo "could not remove $module; loading it anyway" >&2; }
 sleep 1
 modprobe "$module" || echo "could not load $module" >&2
 
 for _ in 1 2 3 4 5 6 7 8 9 10; do
-    touchpad_present && { echo "touchpad is back"; exit 0; }
+    if touchpad_present; then
+        # The driver was never removed, so nothing was reset: do not report a fix that did not happen.
+        [ "$removed" = 1 ] || { echo "the driver was not reloaded, so the touchpad was not reset" >&2; exit 1; }
+        echo "touchpad is back"; exit 0
+    fi
     sleep 0.5
 done
 

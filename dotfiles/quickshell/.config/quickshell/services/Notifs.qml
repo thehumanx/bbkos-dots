@@ -108,6 +108,28 @@ Singleton {
         _save()
     }
 
+    // A sender replaced a live notification (notify-send -r ID): Quickshell updates the same object in place, no new
+    // onNotification, so the history entry would keep the first text (seen 2026-12-10). Follow its summary, body, urgency.
+    function _refresh(n) {
+        let changed = false
+        for (const e of history) if (e.notifId === n.id) {
+            e.summary = String(n.summary ?? "").slice(0, maxText)
+            e.body = String(n.body ?? "").slice(0, maxText)
+            e.urgency = n.urgency
+            changed = true
+        }
+        if (changed) { history = history.slice(); _save() }
+    }
+
+    // What an app warned about is over (the battery alerts when the charger goes in): close its live popups and mark its
+    // history entries read, so neither the popup nor the bell's count keeps a warning that no longer holds.
+    function resolve(appName) {
+        for (const n of server.trackedNotifications.values.slice()) if (n.appName === appName) n.dismiss()
+        let changed = false
+        for (const e of history) if (e.appName === appName && !e.read) { e.read = true; changed = true }
+        if (changed) { history = history.slice(); _save() }
+    }
+
     // Mark one history entry read (clicking a card in the panel).
     function markRead(key) {
         let changed = false
@@ -201,6 +223,10 @@ Singleton {
             if (root.isMuted(n.appName)) return        // muted app: not tracked, so no popup, and no history entry
             n.tracked = true
             root._record(n)
+            const refresh = () => root._refresh(n)
+            n.summaryChanged.connect(refresh)
+            n.bodyChanged.connect(refresh)
+            n.urgencyChanged.connect(refresh)
             if (root.dnd) n.expire()           // no popup will show it, and the popup's timer is what expires a live one
         }
     }

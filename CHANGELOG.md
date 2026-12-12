@@ -2,6 +2,21 @@
 
 What changed for people using bbkOS dots, newest first. Update with `git pull && ./install.sh --no-packages` (see "Update" in the README).
 
+## 2026-12-12
+
+### New
+
+- **Uninstall AppImages from the menu.** Pressing Delete twice on an AppImage in the menu (one added with AppImageLauncher, kept in your home folder) now removes it completely: the AppImage, its menu entry and icon, and its settings, data and cache folders. A small terminal lists everything that will be deleted, with sizes, and nothing goes until you type `y`. Before, the menu refused and said to remove it by hand.
+
+### Changed
+
+- **The low-battery warning follows the battery.** Plugging in the charger closes the 15 % or 8 % warning; while it is up, the percentage updates in place, and the 8 % warning replaces the 15 % one instead of stacking.
+- **Recent files: dragging a file shows its card under the pointer**, so you can see what you are dragging.
+
+### Fixed
+
+- **Touchpad reset after a kernel update** now says to reboot instead of wrongly reporting "touchpad is back" (the new kernel's driver cannot load until you restart). Run `sudo scripts/install-touchpad-helper.sh` again to get the fix.
+
 ## 2026-12-05
 
 ### New

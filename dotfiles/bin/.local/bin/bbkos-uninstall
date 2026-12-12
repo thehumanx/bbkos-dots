@@ -6,6 +6,8 @@
 #   exactly what goes (the package, the dependencies nothing else needs, their saved configs) and answers pacman's own
 #   Y/n; pacman itself refuses to remove what another package still requires.
 # - A Flatpak app: `flatpak uninstall APP_ID`, then `flatpak uninstall --unused` (runtimes nothing uses any more).
+# - An AppImage (an entry in ~/.local/share/applications whose Exec is a .AppImage in the home folder): the AppImage,
+#   the entry, its icons and its data folders, listed in a floating terminal and deleted only after the owner's y.
 # - Anything else (an app from a tarball, a hand-made entry) and the packages bbkOS needs to run are refused with a
 #   notification; nothing is deleted.
 # --dry-run prints the plan (kind and target) instead of doing it. Exit: 0 started, 1 refused or not found, 2 usage.
@@ -52,6 +54,59 @@ case "$(realpath "$file")" in
         'flatpak uninstall "$1" && flatpak uninstall --unused; read -rsn1 -p "Press a key to close"' _ "$app"
     ;;
 esac
+
+# An AppImage: the entry is in the owner's own applications folder and its Exec (or TryExec) is an .AppImage file in
+# the home folder (AppImageLauncher, Gear Lever and hand-made entries all look like this). Removed: the AppImage, the
+# entry, its icons under ~/.local/share/icons when the icon name is unique to it (appimagekit_<id>_...), and the app's
+# data folders: ~/.config, ~/.local/share, ~/.cache and ~/.local/state entries named exactly after the entry's
+# StartupWMClass or Name (with AppImageLauncher's " (1)" suffix dropped), case ignored. A name bbkOS itself uses is
+# never matched. The list is shown in a floating terminal and nothing goes before the owner answers y.
+appimage_of() {
+    local key line exe
+    for key in TryExec Exec; do
+        line=$(sed -n "s/^$key=//p" "$1" | head -1)
+        exe=${line%% -*}; exe=${exe%% %*}; exe=${exe#\"}; exe=${exe%\"}
+        if [[ ${exe,,} == *.appimage && $exe == "$HOME"/* && -f $exe ]]; then echo "$exe"; return 0; fi
+    done
+    return 1
+}
+user_apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+if [[ $file == "$user_apps"/* ]] && appimage=$(appimage_of "$file"); then
+    targets=("$appimage" "$file")
+    icon=$(sed -n 's/^Icon=//p' "$file" | head -1)
+    if [[ $icon == appimagekit_* && $icon =~ ^[A-Za-z0-9._+-]+$ ]]; then
+        while IFS= read -r f; do targets+=("$f"); done < <(
+            find "${XDG_DATA_HOME:-$HOME/.local/share}/icons" -name "$icon.*" -type f 2>/dev/null | sort)
+    fi
+    # Names bbkOS and the desktop keep their own data under: never an app's data folder, whatever the entry says.
+    reserved=" ${PROTECTED,,} bbkos hypr applications icons mime fonts flatpak trash systemd dconf gtk-3.0 gtk-4.0 "
+    names=()
+    for n in "$(sed -n 's/^StartupWMClass=//p' "$file" | head -1)" \
+             "$(sed -n 's/^Name=//p' "$file" | head -1 | sed -E 's/ \([0-9]+\)$//')"; do
+        [[ $n =~ ^[A-Za-z0-9._+-]+$ && $n != .* && $reserved != *" ${n,,} "* ]] || continue
+        [[ " ${names[*],,} " == *" ${n,,} "* ]] || names+=("$n")
+    done
+    for base in "${XDG_CONFIG_HOME:-$HOME/.config}" "${XDG_DATA_HOME:-$HOME/.local/share}" \
+                "${XDG_CACHE_HOME:-$HOME/.cache}" "${XDG_STATE_HOME:-$HOME/.local/state}"; do
+        [ -d "$base" ] || continue
+        for n in "${names[@]}"; do
+            while IFS= read -r f; do targets+=("$f"); done < <(
+                find "$base" -mindepth 1 -maxdepth 1 -iname "$n" 2>/dev/null | sort)
+        done
+    done
+    if $dry; then echo "appimage $appimage"; printf '  %s\n' "${targets[@]}"; exit 0; fi
+    exec uwsm app -- kitty --class bbkos-tui-uninstall -e bash -c '
+        name=$1; shift
+        echo "Uninstalling $name (an AppImage) and its data. This deletes:"; echo
+        for t in "$@"; do du -sh -- "$t" 2>/dev/null || echo "?	$t"; done; echo
+        read -rp "Delete all of this? [y/N] " a
+        if [[ $a == [yY]* ]]; then
+            rm -rf -- "$@" && echo "Removed." || echo "Some files could not be removed."
+            command -v update-desktop-database >/dev/null && update-desktop-database -q "$(dirname "$2")"
+        else echo "Nothing removed."; fi
+        read -rsn1 -p "Press a key to close"' _ "$(sed -n 's/^Name=//p' "$file" | head -1 | sed -E 's/ \([0-9]+\)$//')" \
+        "${targets[@]}"
+fi
 
 pkg=$(pacman -Qqo "$(realpath "$file")" 2>/dev/null | head -1) || true
 [ -n "$pkg" ] || say "$(sed -n 's/^Name=//p' "$file" | head -1) was not installed by pacman or Flatpak ($file); remove it by hand"

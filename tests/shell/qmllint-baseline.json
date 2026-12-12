@@ -343,7 +343,7 @@
   },
   "modules/power/BatteryAlerts.qml": {
     "import": 2,
-    "unqualified": 26
+    "unqualified": 30
   },
   "modules/record/RecordIpc.qml": {
     "import": 2,
@@ -648,7 +648,7 @@
   "services/Notifs.qml": {
     "id-shadows-member": 2,
     "import": 1,
-    "missing-property": 5
+    "missing-property": 6
   },
   "services/PanelState.qml": {
     "import": 1,

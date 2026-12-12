@@ -149,8 +149,12 @@ Scope {
                             }
                         }
 
-                        // Drag a copy into any app; the MouseArea moves an invisible proxy so the card stays put.
+                        // Drag a copy into any app; the MouseArea moves an invisible proxy so the card stays put. The picture under
+                        // the pointer while dragging is a snapshot of the card, taken on press (grabToImage is asynchronous and
+                        // the drag starts only after the pointer moves past the drag threshold), held where it was grabbed.
                         Item { id: proxy }
+                        property var snapshot: null              // keeps the grab alive: its url is valid only while it lives
+                        Drag.imageSource: snapshot ? snapshot.url : ""
                         Drag.active: area.drag.active
                         Drag.dragType: Drag.Automatic
                         Drag.supportedActions: Qt.CopyAction
@@ -164,6 +168,10 @@ Scope {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             drag.target: proxy
+                            onPressed: mouse => {
+                                card.Drag.hotSpot = Qt.point(mouse.x, mouse.y)
+                                card.grabToImage(r => card.snapshot = r)
+                            }
                             onClicked: RecentFiles.open(card.modelData.path)
                         }
                     }
