@@ -6,7 +6,7 @@ Design follows Caelestia's `Toaster` (one toast singleton called from the servic
 ## What triggers it (no polling)
 - **Charger:** `Power.pluggedIn` changes (the sysfs read triggered by `udevadm monitor`, so it shows the plug at once, before UPower says "charging").
 - **Sound output:** `Audio.sink` changes to a device with another name (`Audio.label`): headphones, Bluetooth, HDMI, picked in the audio popup.
-- **VPN:** `tailscale debug watch-ipn -initial` streams one JSON block per Tailscale state change; the top-level `"State": 6` is Running. Idle between changes.
+- **VPN:** `tailscale debug watch-ipn -initial` streams one JSON block per Tailscale state change; the top-level `"State": 6` is Running. Idle between changes. It ends when `tailscaled` restarts and is started again (`components/Listener.qml`).
 - Values that arrive in the first 3 s after the shell starts are skipped (the first reading is not a change).
 
 ## Settings

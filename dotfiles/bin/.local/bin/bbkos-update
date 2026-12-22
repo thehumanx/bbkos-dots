@@ -14,6 +14,13 @@ echo
 printf '%s\n' "$pending" | bbkos-kernel-notes     # a pending kernel: version jump, kernel.org changelog link, fallback
 echo "Arch news: https://archlinux.org/news/  (read it before a big upgrade)"
 echo
+# Quickshell must run on the Qt it was built with (docs/modules/update-safety.md). Arch sometimes ships Qt first.
+if grep -qE '^qt6-(base|declarative|wayland|svg) ' <<<"$pending" && ! grep -q '^quickshell ' <<<"$pending"; then
+    echo "This update brings a new Qt, but no Quickshell rebuilt for it. The bar may crash until Arch rebuilds it."
+    echo "Waiting a few days usually solves it."
+    read -r -p "Update anyway? [y/N] " ans
+    case "$ans" in y|Y) ;; *) echo "Nothing was updated."; echo; read -r -p "Press Enter to close. "; exit 0;; esac
+fi
 if yay -Syu; then
     echo
     echo "Merge any .pacnew files with: sudo pacdiff"

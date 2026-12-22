@@ -17,7 +17,7 @@ before each step, `0` = never (steps of 30 s, 0 to 3600; the page offers presets
 | `idle.screenOff` | 330 | switch the screen off |
 | `idle.suspend` | 900 | `suspend-then-hibernate` |
 
-`bbkos-theme set idle.lock 600`. Every step still asks `bbkos-awake`, so awake mode skips all of them. A manual lock (key, menu,
+`bbkos-theme set idle.lock 600`. Every step still asks `bbkos-awake`, so awake mode skips all of them (it survives a reboot; `bbkos-check` notes it when it has been on for a day or more). A manual lock (key, menu,
 bar), the lock before sleep (lid, `before_sleep_cmd`) and the lock after resume do not depend on these timers.
 
 ## How it works

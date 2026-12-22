@@ -7,7 +7,6 @@
 //   { panel: "wifi" }         a bar popup (PanelState)
 //   { settings: "page/tab" }  the settings window at that place (settings/Pages.js)
 //   { profile: 0|1|2 }        power mode (Power.setProfile)
-//   { stage: true }           stage mode for the focused workspace (StageState)
 //   { awake: true }           keep awake on/off (Awake)
 //   { mode: "light"|"dark" }  colour mode (SettingsStore)
 //   { webapp: "create" }      the menu's Create web app form
@@ -18,7 +17,7 @@
 var COMMANDS = [
     // Session
     { id: "lock", title: "Lock screen", glyph: "", keywords: ["lock"], run: { exec: ["loginctl", "lock-session"] } },
-    { id: "suspend", title: "Suspend", glyph: "", keywords: ["sleep"], run: { exec: ["systemctl", "suspend"] } },
+    { id: "suspend", title: "Suspend", glyph: "", keywords: ["sleep"], run: { exec: ["systemctl", "suspend-then-hibernate"] } },
     { id: "logout", title: "Log out", glyph: "", keywords: ["exit", "sign out"], confirm: true, run: { exec: ["uwsm", "stop"] } },
     { id: "reboot", title: "Restart", glyph: "", keywords: ["reboot"], confirm: true, run: { exec: ["systemctl", "reboot"] } },
     { id: "poweroff", title: "Shut down", glyph: "", keywords: ["power off", "turn off"], confirm: true, run: { exec: ["systemctl", "poweroff"] } },
@@ -33,7 +32,7 @@ var COMMANDS = [
 
     // Shell
     { id: "all-apps", title: "All apps", subtitle: "Every installed app at a glance (also Tab)", glyph: "\uf00a", keywords: ["applications", "installed", "programs", "grid"], run: { allApps: true } },
-    { id: "stage", title: "Stage mode for this workspace", subtitle: "Until the next reboot", glyph: "", keywords: ["stage manager", "monocle"], run: { stage: true } },
+    { id: "group-take-out", title: "Take window out of group", subtitle: "The focused window gets its own place on the rail", glyph: "\uf2d2", keywords: ["stage", "ungroup", "split", "tile", "detach"], run: { exec: ["hyprctl", "eval", "local w = hl.get_active_window(); if w and bbkos_group_take_out then bbkos_group_take_out(w.address) end"] } },
     { id: "bar", title: "Hide or show the bar", glyph: "", keywords: ["panel"], run: { exec: ["qs", "ipc", "call", "bar", "toggle"] } },
     { id: "clipboard", title: "Clipboard history", glyph: "", keywords: ["paste"], run: { exec: ["qs", "ipc", "call", "clipboard", "toggle"] } },
     { id: "android", title: "Android apps", subtitle: "Disable or remove apps on your phone", glyph: "\uf10b", keywords: ["phone", "debloat", "bloatware", "adb", "uninstall"], run: { exec: ["qs", "ipc", "call", "android", "toggle"] } },

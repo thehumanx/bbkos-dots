@@ -233,12 +233,12 @@ Owner: what is particular to bbkOS ("what's distinct with this rice") is on one 
 
 ## Stage mode page (2026-10-21)
 
-Since 2026-10-31 the tab bbkOS › Stage mode (`bbkos/stage`); until then Windows › Stage mode, and before 2026-10-28 the eleventh sidebar entry (`PageStage`, `qs ipc call settings page 10`). Since 2026-10-31 the rail rows are on bbkOS › Rail and pinned apps; this page keeps: "Stage mode by default" (`stage.enabled`,
-the mode every workspace starts in; since 2026-10-23 one workspace can differ until the next boot, see `stage.md`) and
+Since 2026-10-31 the tab bbkOS › Stage mode (`bbkos/stage`); until then Windows › Stage mode, and before 2026-10-28 the eleventh sidebar entry (`PageStage`, `qs ipc call settings page 10`). Since 2026-10-31 the rail rows are on bbkOS › Rail and pinned apps; this page keeps a note on how stage groups work (`stage.md`; the "Stage mode by default" row, `stage.enabled`, and the
+"Previews" refresh row were removed on 2026-12-22) and
 every size and look of the rail (pinned apps, side on any of four edges, thickness, hug its contents and the position
 along the edge, padding, background opacity (since 2026-10-31 "Set by the bar style": a row with `lockedBy`, shown like a
 grid-locked row and skipped by "Reset these"), reserve space, show with one window, card length, gap, corner radius,
-title, icon, order, animations, refresh interval). The rail controls are always active (a
+title, icon, order, animations; the refresh interval until 2026-12-22). The rail controls are always active (a
 workspace can be in stage mode while the default is off). Keys and ranges mirror `settings.py` `stage.*`.
 
 ## Hyprland rule (spec 8 item 5)
@@ -319,7 +319,7 @@ Bar › Layout lists every widget under Left, Centre and Right (each with a Sett
 
 ## Touchpad page
 
-Mouse and touchpad › Touchpad and › Gestures since 2026-10-28 (`PageTouchpad`, `PageGestures`; was the eighth sidebar entry, index 7). Natural scroll, scroll speed and method, flips, tap-to-click, tap-and-drag, drag lock, tap button mapping, click behaviour, disable while typing, workspace swipe tuning, and a swipe action for 3 fingers (up, down) and 4 fingers (up, down, left, right). Keys and ranges are in `theme.md` section 3. Changes apply straight away through `bbkos-theme apply` (full Hyprland reload). Three-finger left and right are not offered: they are the built-in workspace swipe.
+Mouse and touchpad › Touchpad and › Gestures since 2026-10-28 (`PageTouchpad`, `PageGestures`; was the eighth sidebar entry, index 7). Natural scroll, scroll speed and method, flips, tap-to-click, tap-and-drag, drag lock, tap button mapping, click behaviour, disable while typing, workspace swipe tuning, the touchscreen edge swipe (2026-12-13), and a swipe action for 3 fingers (up, down) and 4 fingers (up, down, left, right). Keys and ranges are in `theme.md` section 3. Changes apply straight away through `bbkos-theme apply` (full Hyprland reload). Three-finger left and right are not offered: they are the built-in workspace swipe.
 
 ## Lock screen page (`lock`; index 9 until 2026-10-28)
 

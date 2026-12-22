@@ -4,7 +4,7 @@ Part of the Quickshell shell (see `quickshell.md`). One bar per screen on the ed
 
 | Widget | Source | Interaction | Shown when |
 |---|---|---|---|
-| Workspaces | `Quickshell.Hyprland` (`workspaces`, `focusedWorkspace`) | click activates | always (ids above 0) |
+| Workspaces | `Quickshell.Hyprland` (`workspaces`), `modules/bar/Desktops.js` | one number per desktop, a stage group's named workspaces (`N-2`, …) count as desktop N (since 2026-12-22); lit while one of its groups is in front; click shows the desktop's last group (`bbkos_group_go`, `stage.md`) | always |
 | Clock | `SystemClock`, minute precision; "Sun 25, 5:26" | click opens the calendar; hover shows a card with the full date (`media.md`) | always |
 | Updates | `services/Updates.qml` (`checkupdates`, every 30 min, 5 min after a failed check; repo packages only, not AUR) | click opens a floating terminal running `bbkos-update` (`yay -Syu`, then `bbkos-check`) | at least one update pending. Icon and count, default place right after the clock |
 | Tray | `Services.SystemTray` | left activate, middle secondary, right menu | one icon per item that registers (Vivaldi registers none on Linux; apps like nm-applet, Discord, Steam, Claude Desktop do). Monochrome icons (every visible pixel nearly grey, read through a small Canvas) are recoloured to the bar's text colour (`MultiEffect`), so black app icons stay visible; coloured icons such as Spotify's keep their colours |

@@ -74,15 +74,15 @@ _HEX_COLOUR = re.compile(r"^#[0-9a-fA-F]{6}$")
 # hyprlock.conf, where "#" starts a comment and a newline a new key, so neither can appear.
 _AVATAR_PATH = re.compile(r"^/[^#\x00-\x1f]*/avatar-[0-9a-f]{12}\.(png|jpg|jpeg|webp)$")
 
-# Stage mode (modules/stage): every workspace uses Hyprland's monocle layout, so each window opens alone and full size,
-# and a rail of thumbnail cards for the other windows of the workspace sits at one edge of the monitor.
+# Stage groups (modules/stage): each window opens alone, in a group of its own (a Hyprland workspace, bbkos-groups.lua),
+# and a rail of cards for the desktop's groups sits at one edge of the monitor.
 STAGE_POSITIONS = ("left", "right", "top", "bottom")
 STAGE_ALIGNS = ("start", "centre", "end")
 STAGE_ORDERS = ("recent", "opened")
 STAGE_DEFAULTS = {
-    "enabled": False, "railPosition": "left", "railWidth": 150, "railPadding": 12, "railOpacity": 0.0,
+    "railPosition": "left", "railWidth": 150, "railPadding": 12, "railOpacity": 0.0,
     "cardHeight": 100, "cardGap": 12, "cardRadius": 10, "showTitle": True, "showIcon": True,
-    "order": "recent", "refreshSeconds": 3, "showWithOneWindow": False, "reserveSpace": True, "animations": True,
+    "order": "recent", "showWithOneWindow": False, "reserveSpace": True, "animations": True,
     # Pinned apps (modules/stage/Dock.qml, docs/modules/dock.md): a grid of app tiles at the top of the rail, shown on every
     # workspace, not only stage ones. Grid mode switches it on (GRID_OVERRIDES). dockApps are desktop-file ids, set from the rail.
     "dock": False, "dockApps": [],
@@ -96,7 +96,7 @@ STAGE_DEFAULTS = {
 
 # Screenshots (omasnap, docs/modules/capture.md): written into ~/.config/omasnap/omasnap.conf by `bbkos-theme apply`.
 CAPTURE_EDITOR_MODES = ("overlay", "window")
-CAPTURE_DEFAULTS = {"autosave": True, "directory": "~/Pictures/Screenshots", "editorMode": "overlay",
+CAPTURE_DEFAULTS = {"autosave": True, "preview": True, "directory": "~/Pictures/Screenshots", "editorMode": "overlay",
                     # Screen recording (bbkos-record, gpu-screen-recorder): what a recording starts with.
                     "recordArea": "region", "recordAudio": "desktop", "recordCamera": False, "recordCameraSize": "medium",
                     "recordCameraMirror": True,
@@ -229,7 +229,7 @@ DEFAULTS = {
                  "dragLock": 0, "tapButtonMap": "auto", "clickfingerBehavior": False,
                  "middleButtonEmulation": False, "drag3fg": 0, "disableWhileTyping": True,
                  "wsSwipeDistance": 300, "wsSwipeInvert": True, "wsSwipeCancelRatio": 0.5,
-                 "wsSwipeDirectionLock": True, "wsSwipeCreateNew": True, "wsSwipeForever": False,
+                 "wsSwipeDirectionLock": True, "wsSwipeCreateNew": True, "wsSwipeForever": False, "wsSwipeTouch": False,
                  "swipe3Up": "none", "swipe3Down": "none",
                  "swipe4Up": "none", "swipe4Down": "none", "swipe4Left": "none", "swipe4Right": "none"},
     # bar.hidden: widgets switched off (kept apart from bar.layout, so a widget switched on again is back in its place).
@@ -337,6 +337,7 @@ RANGES = {
     "touchpad.wsSwipeDirectionLock": ("bool",),
     "touchpad.wsSwipeCreateNew": ("bool",),
     "touchpad.wsSwipeForever": ("bool",),
+    "touchpad.wsSwipeTouch": ("bool",),
     "touchpad.swipe3Up": ("enum", SWIPE_ACTIONS),
     "touchpad.swipe3Down": ("enum", SWIPE_ACTIONS),
     "touchpad.swipe4Up": ("enum", SWIPE_ACTIONS),
@@ -352,6 +353,7 @@ RANGES = {
     "terminal.padding": ("int", 0, 24, 1),
     "terminal.opacity": ("float", 0.6, 1.0),
     "capture.autosave": ("bool",),
+    "capture.preview": ("bool",),
     "capture.directory": ("str",),
     "capture.editorMode": ("enum", CAPTURE_EDITOR_MODES),
     "capture.recordArea": ("enum", RECORD_AREAS),
@@ -374,7 +376,6 @@ RANGES = {
     "camera.whiteBalanceTemp": ("int", 2800, 6500, 100),
     "camera.steadyFramerate": ("bool",),
     "camera.powerLine": ("enum", CAMERA_POWER_LINES),
-    "stage.enabled": ("bool",),
     "stage.railPosition": ("enum", STAGE_POSITIONS),
     "stage.railWidth": ("int", 100, 320, 10),
     "stage.railPadding": ("int", 0, 32, 2),
@@ -385,7 +386,6 @@ RANGES = {
     "stage.showTitle": ("bool",),
     "stage.showIcon": ("bool",),
     "stage.order": ("enum", STAGE_ORDERS),
-    "stage.refreshSeconds": ("int", 0, 30, 1),
     "stage.showWithOneWindow": ("bool",),
     "stage.reserveSpace": ("bool",),
     "stage.animations": ("bool",),
@@ -680,6 +680,11 @@ def effective(settings):
     return out
 
 
+# Keys an older settings.json may still hold, dropped without a warning. stage.enabled and stage.refreshSeconds: the
+# stage/tiled switch and the still refresh, removed with stage groups (2026-12-22, docs/modules/stage.md).
+RETIRED = frozenset({"stage.enabled", "stage.refreshSeconds"})
+
+
 def validate(raw):
     out = copy.deepcopy(DEFAULTS)
     warns = []
@@ -703,7 +708,7 @@ def validate(raw):
             old = got.pop("effect")
             got.setdefault("effects", [old])
         for k in got:
-            if k not in keys:
+            if k not in keys and f"{section}.{k}" not in RETIRED:
                 warns.append(f"{section}.{k}: unknown key ignored")
         for k in keys:
             dotted = f"{section}.{k}"

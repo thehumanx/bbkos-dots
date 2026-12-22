@@ -1,3 +1,7 @@
+import json
+import os
+import shutil
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -7,6 +11,42 @@ sys.path.insert(0, str(ROOT / "dotfiles/bin/.local/lib"))
 
 from bbkos_theme import keybinds as K  # noqa: E402
 from bbkos_theme.reload import lua_quote  # noqa: E402
+
+
+GROUPS = Path(__file__).resolve().parents[2] / "dotfiles/hypr/.config/hypr/bbkos-groups.lua"
+
+# The generated Alt+Tab Lua under the system `lua`, with a stub `hl` holding four windows on desktop 1 and the groups
+# library loaded (its Hyprland part is skipped: hl.on is nil while it loads). Returns the address focused at each step.
+CYCLE_STUB = r"""
+local focused = {}
+local function ws(n) return { name = n } end
+local W = {
+  { address = "v", workspace = ws("1"), floating = false, mapped = true, focus_history_id = 1, active = false },
+  { address = "ta", workspace = ws("1-2"), floating = false, mapped = true, focus_history_id = 2, active = false },
+  { address = "tb", workspace = ws("1-2"), floating = false, mapped = true, focus_history_id = 0, active = true },
+  { address = "w", workspace = ws("1-3"), floating = false, mapped = true, focus_history_id = 3, active = false },
+}
+hl = {
+  get_active_workspace = function() return ws("1-2") end,
+  get_windows = function() return W end,
+  dispatch = function(d) if d and d.focus then focused[#focused + 1] = d.focus end end,
+  dsp = { focus = function(a) return { focus = a.window:gsub("^address:", "") } end, window = { bring_to_top = function() return {} end } },
+  bind = function() end,
+}
+dofile(GROUPS_PATH)
+hl.on = function() return { remove = function() end } end
+BBKOS_MRU = { "tb", "v", "ta", "w" }
+"""
+
+
+def run_cycle(rendered, steps):
+    body = rendered
+    src = (CYCLE_STUB.replace("GROUPS_PATH", json.dumps(str(GROUPS))) + body +
+           "\nfor _ = 1, %d do bbkos_cycle(1) end\nprint(table.concat(focused, \",\"))\n" % steps)
+    out = subprocess.run(["lua", "-"], input=src, capture_output=True, text=True, timeout=10)
+    if out.returncode != 0:
+        raise AssertionError(out.stderr)
+    return out.stdout.strip().split(",")
 
 
 def bind(action, mods=("SUPER",), key="Q", enabled=True, **flags):
@@ -72,16 +112,38 @@ class RenderTest(unittest.TestCase):
             'hl.dsp.workspace.toggle_special("magic")',
             'hl.dsp.window.float({ action = "toggle" })'])
 
-    def test_directional_focus_cycles_when_the_layout_is_monocle(self):
-        # Stage mode stacks a workspace's windows, so left/up and right/down cycle them; any other layout is unchanged.
+    def test_directional_focus_is_plain_focus(self):
+        # Stage groups (2026-12-22): a group is tiled normally, so the arrows are Hyprland's directional focus.
         out = K.render_lua([bind({"type": "dispatch", "name": "focus", "args": {"direction": "left"}}),
                             bind({"type": "dispatch", "name": "focus", "args": {"direction": "down"}})])
         left, down = bind_lines(out)
-        self.assertIn('ws.tiled_layout == "monocle"', left)
-        self.assertIn('hl.dsp.layout("cycleprev")', left)
-        self.assertIn('hl.dsp.focus({ direction = "left" })', left)
-        self.assertIn('hl.dsp.layout("cyclenext")', down)
-        self.assertIn('hl.dsp.focus({ direction = "down" })', down)
+        self.assertEqual(left, 'hl.bind("SUPER + Q", hl.dsp.focus({ direction = "left" }))')
+        self.assertEqual(down, 'hl.bind("SUPER + Q", hl.dsp.focus({ direction = "down" }))')
+        self.assertNotIn("monocle", out)
+        self.assertNotIn("cycleprev", out)
+
+    def test_alt_tab_fades_between_groups(self):
+        # Each Alt+Tab step between groups of one desktop fades instead of sliding (bbkos-groups.lua).
+        out = K.render_lua([bind({"type": "dispatch", "name": "window.cycle", "args": {"direction": "next"}}, key="TAB")])
+        self.assertIn("if bbkos_group_fade_window then bbkos_group_fade_window(w.address) end", out)
+
+    def test_scroll_workspace_steps_by_desktop(self):
+        # Stage groups: Super+scroll goes to the next desktop's last group, never into a hidden group; without the groups
+        # code loaded it is Hyprland's own e+1 as before.
+        out = K.render_lua([bind({"type": "dispatch", "name": "workspace.step", "args": {"direction": "next"}}, key="mouse_down"),
+                            bind({"type": "dispatch", "name": "workspace.step", "args": {"direction": "prev"}}, key="mouse_up")])
+        nxt, prev = bind_lines(out)
+        self.assertIn("bbkos_group_step(1)", nxt)
+        self.assertIn('hl.dsp.focus({ workspace = "e+1" })', nxt)
+        self.assertIn("bbkos_group_step(-1)", prev)
+        self.assertIn('hl.dsp.focus({ workspace = "e-1" })', prev)
+
+    @unittest.skipUnless(shutil.which("lua"), "lua not installed")
+    def test_alt_tab_steps_one_view_per_group(self):
+        # Vivaldi alone on 1, two terminals on 1-2 (in front, tb focused), WhatsApp on 1-3: Alt+Tab goes Vivaldi, WhatsApp,
+        # then back to the terminal group, and never from one terminal to the other (owner, 2026-12-22).
+        out = K.render_lua([bind({"type": "dispatch", "name": "window.cycle", "args": {"direction": "next"}}, mods=("ALT",), key="Tab")])
+        self.assertEqual(run_cycle(out, steps=3), ["v", "w", "tb"])
 
     def test_window_cycle_is_most_recently_used_and_ends_on_modifier_release(self):
         out = K.render_lua([bind({"type": "dispatch", "name": "window.cycle", "args": {"direction": "next"}}, mods=("ALT",), key="Tab"),

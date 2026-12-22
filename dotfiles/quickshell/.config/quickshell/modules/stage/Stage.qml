@@ -7,37 +7,38 @@ import qs
 import qs.services
 import "../bar"
 import "Windows.js" as Model
+import "Groups.js" as Groups
+import "../bar/Desktops.js" as Desktops
 import "RailGeometry.js" as Geo
 
-// Stage mode (docs/modules/stage.md), per workspace: a stage workspace uses Hyprland's monocle layout (the default from
-// stage.enabled via render.py, a per-workspace choice via StageState), so each window opens alone and full size. This
-// rail shows the OTHER tiled windows of the monitor's active workspace, when that workspace is in stage mode, as
-// small still cards along one edge; a click brings one to the front. The rail only exists while the workspace has at
-// least two windows (or one, with stage.showWithOneWindow), and it reserves its own space like the bar, so the front
-// window is resized when the rail appears or goes away. Everything it shows is read from settings.json (stage.*), so
-// every size and look is tunable from the settings app. At the far end of the rail a two-icon switch (tiled / stage) sets stage
-// mode for the workspace on screen (StageState).
+// The stage rail (docs/modules/stage.md). Stage groups (bbkos-groups.lua): every group is its own workspace and a new window
+// opens as its own group, so the window or group in front fills the screen. This rail shows the other groups of the
+// desktop on screen as small still cards along one edge; a click brings one to the front. The rail only exists while
+// there is another group (or with stage.showWithOneWindow, a single one), and it reserves its own space like the bar, so
+// the front group is resized when the rail appears or goes away. Everything it shows is read from settings.json
+// (stage.*), so every size and look is tunable from the settings app.
 Scope {
     id: root
 
     // Settings with the defaults of settings.py, used only while a key is missing from the file.
     readonly property var cfg: ThemeStore.settings.stage ?? ({})
     function opt(key: string, fallback: var): var { return cfg[key] !== undefined ? cfg[key] : fallback }
-    readonly property bool enabled: StageState.anyOn       // some workspace is in stage mode: listen to Hyprland
-
-    // Bumped by the periodic refresh and when the front window changes: every card takes a new still.
-    property int captureVersion: 0
 
     IpcHandler {
         target: "stage"
-        function refresh(): void { root.refreshNow(); root.captureVersion++ }
+        function refresh(): void { root.refreshNow() }
+        // Test hooks for stage groups: what a card dropped on another card does, the menu's "Take out", and the menu's rows.
+        function merge(src: string, dst: string): void { root.groupMerge(src, dst) }
+        function takeout(address: string): void { root.groupTakeOut(address, false) }
+        function movewindow(address: string, dst: string): void { root.groupMoveWindow(address, dst) }
+        function menu(workspace: string): string {
+            return JSON.stringify(rails.instances.length > 0 ? rails.instances[0].panel.menuRows(workspace) : [])
+        }
         // Test hook: what a click on that window's rail card does (the first screen's rail), cursor handling included.
         function focus(address: string): void { if (rails.instances.length > 0) rails.instances[0].panel.focusWindow(address) }
         // Test hooks for the pinned apps: what a click on that app's tile does, and the unpin ×.
         function dockclick(id: string): void { if (rails.instances.length > 0) rails.instances[0].panel.dockActivate(id) }
         function undock(id: string): void { Dock.unpin(id) }
-        // Test hook: what a click on a half of the stage switch at the end of the first screen's rail does (true: the stage half).
-        function stageswitch(stage: bool): void { if (rails.instances.length > 0) rails.instances[0].panel.setStage(stage) }
         function dock(): string {
             return JSON.stringify({ on: Dock.on, apps: Dock.apps, running: Dock.running, alignBar: Dock.alignBar,
                                     resolved: rails.instances.length > 0 ? rails.instances[0].panel.dockResolved() : [] })     // the pins whose tile found its desktop entry
@@ -55,20 +56,52 @@ Scope {
             const out = []
             for (let i = 0; i < rails.instances.length; i++) {
                 const r = rails.instances[i].panel
-                out.push({ screen: r.screenName, workspace: r.workspace ? r.workspace.name : "", stage: r.stageHere,
+                out.push({ screen: r.screenName, workspace: r.workspace ? r.workspace.name : "",
                            windows: r.windows.length, front: r.frontAddress, frame: r.frame, toplevels: r.workspace ? r.workspace.toplevels.values.length : -1,
-                           cards: r.cardModel.count, visible: r.railVisible, edge: r.position, hug: r.hug,
+                           cards: r.cardModel.count, groups: r.groups.map(g => ({ workspace: g.workspace, front: g.front, windows: g.windows.length, caption: g.caption, order: g.windows.map(w => w.appId) })), pictureBuilds: r.pictureBuilds, visible: r.railVisible, edge: r.position, hug: r.hug,
                            body: { x: r.railStrip.x, y: r.railStrip.y, width: r.railStrip.width, height: r.railStrip.height },
                            style: { radius: r.bodyRadius, blur: r.blurActive, pills: Theme.barPills },
                            tile: r.tile, padding: r.padding, dockSize: { width: r.dockWidth, height: r.dockHeight },
-                           switchRect: { x: r.switchItem.x, y: r.switchItem.y, width: r.switchItem.width, height: r.switchItem.height },
                            gap: r.gap,
                            stackRect: { x: r.stackItem.x, y: r.stackItem.y, width: r.stackItem.width, height: r.stackItem.height, visible: r.stackItem.visible },
                            fan: { open: r.stackItem.fan.open, count: r.stackItem.fan.shownCount },
                            stackLabel: r.stackItem.label, stackPreview: r.stackItem.preview })
             }
-            return JSON.stringify({ enabled: root.enabled, overrides: StageState.overrides, screens: out })
+            return JSON.stringify({ screens: out })
         }
+    }
+
+    // Stage groups actions (bbkos-groups.lua, through hyprctl eval). Workspace names and addresses are checked before they
+    // go into the Lua text: a group name is "N" or "N-k" (Desktops.desktopOf), an address 0x-hex (Windows.js).
+    // The card order bbkos-groups.lua keeps in its state file ({"1": ["1", "1-3", "1-2"]}), for the "opened" order. A
+    // rewrite truncates the file first, so an empty read is ignored rather than dropping the order for a moment.
+    property var groupOrder: ({})
+    FileView {
+        path: Quickshell.env("BBKOS_GROUPS_STATE") || ((Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/bbkos-groups.state")
+        watchChanges: true
+        printErrors: false                      // no file until the first group changes after a login
+        onFileChanged: reload()
+        onLoaded: { const t = text(); if (t.trim() !== "") root.groupOrder = Groups.parseOrder(t) }
+    }
+
+    function groupMerge(src: string, dst: string): void {
+        if (src === dst || Desktops.desktopOf(src) === null || Desktops.desktopOf(dst) === null) return
+        Quickshell.execDetached(["hyprctl", "eval", "bbkos_group_merge(\"" + src + "\", \"" + dst + "\")"])
+    }
+    function groupUngroup(workspace: string): void {
+        if (Desktops.desktopOf(workspace) === null) return
+        Quickshell.execDetached(["hyprctl", "eval", "bbkos_group_ungroup(\"" + workspace + "\")"])
+    }
+    // stay: the view stays (a row dragged out of a group card); otherwise it follows the window (the card menu).
+    function groupTakeOut(address: string, stay: bool): void {
+        const a = Model.normalizeAddress(address)
+        if (a !== "") Quickshell.execDetached(["hyprctl", "eval", "bbkos_group_take_out(\"" + a + "\"" + (stay ? ", true" : "") + ")"])
+    }
+    // One window into another group of its desktop (a row dropped on another card or on the screen).
+    function groupMoveWindow(address: string, dst: string): void {
+        const a = Model.normalizeAddress(address)
+        if (a === "" || Desktops.desktopOf(dst) === null) return
+        Quickshell.execDetached(["hyprctl", "eval", "bbkos_group_move_window(\"" + a + "\", \"" + dst + "\")"])
     }
 
     function refreshNow(): void {
@@ -77,29 +110,21 @@ Scope {
         Hyprland.refreshToplevels()
     }
 
-    // Hyprland's events do not carry geometry or focus history; refresh the models on a debounce, only while the mode is on.
+    // Hyprland's events do not carry geometry or focus history; refresh the models on a debounce.
     Timer { id: refreshTimer; interval: 140; onTriggered: root.refreshNow() }
 
     Connections {
         target: Hyprland
         function onRawEvent(event) {
-            if (!root.enabled) return
             const name = event.name
             if (name === "openwindow" || name === "closewindow" || name === "movewindow" || name === "movewindowv2"
                 || name === "activewindow" || name === "activewindowv2" || name === "workspace"
                 || name === "moveworkspace" || name === "fullscreen" || name === "changefloatingmode"
                 || name === "monitoradded" || name === "monitoraddedv2" || name === "monitorremoved"
-                || name === "configreloaded")
+                || name === "configreloaded" || name === "createworkspace" || name === "createworkspacev2"
+                || name === "destroyworkspace" || name === "destroyworkspacev2" || name === "workspacev2")
                 refreshTimer.restart()
         }
-    }
-
-    // Periodic still refresh while any rail is visible (0 = only when the front window changes).
-    Timer {
-        interval: Math.max(1, root.opt("refreshSeconds", 3)) * 1000
-        repeat: true
-        running: root.enabled && root.opt("refreshSeconds", 3) > 0 && root.anyVisible
-        onTriggered: root.captureVersion++
     }
 
     property bool anyVisible: false
@@ -138,8 +163,7 @@ Scope {
                 readonly property var frame: Model.monitorFrame(monitor)
 
                 // The tiled windows of the active workspace; the one with the newest focus is the one on top.
-                readonly property bool stageHere: workspace !== null && StageState.isStage(workspace.name)
-                readonly property var windows: stageHere
+                readonly property var windows: workspace !== null
                     ? Model.windowsOf(workspace, frame).filter(w => !w.floating) : []
                 readonly property var front: {
                     let best = null
@@ -147,21 +171,38 @@ Scope {
                     return best
                 }
                 readonly property string frontAddress: front ? front.address : ""
-                // The other windows: most recently used first, or in the order Hyprland lists them.
-                readonly property var others: {
-                    // A pinned app's window shows as its tile in the dock above, so it is not a card as well.
-                    const list = windows.filter(w => w.address !== frontAddress && !(Dock.on && Dock.isPinnedWindow(w.appId)))
-                    if (root.opt("order", "recent") === "recent") {
-                        list.sort((a, b) => a.focus - b.focus)
-                    } else {
-                        const all = Hyprland.toplevels.values.map(t => Model.normalizeAddress(t.address))
-                        list.sort((a, b) => all.indexOf(a.address) - all.indexOf(b.address))
-                    }
-                    return list
+                // The other groups of this desktop (Groups.js), most recently used first or in opening order. A group that is only a
+                // pinned app's window shows as its tile in the dock above, so it is not a card as well.
+                readonly property var groups: {
+                    if (workspace === null) return []
+                    const list = Hyprland.workspaces.values.map(w => ({ name: w.name, windows: Model.windowsOf(w, frame) }))
+                    const kept = root.groupOrder[String(Desktops.desktopOf(workspace.name))] ?? []
+                    return Groups.groupsOf(list, workspace.name, root.opt("order", "recent"), kept)
+                        .filter(g => !(Dock.on && g.windows.every(w => Dock.isPinnedWindow(w.appId))))
+                }
+                // Stage groups actions for the cards and their menu (Stage.qml's root does the checks and the hyprctl call).
+                function groupMerge(src: string, dst: string): void { root.groupMerge(src, dst) }
+                function groupUngroup(workspace: string): void { root.groupUngroup(workspace) }
+                function groupTakeOut(address: string, stay: bool): void { root.groupTakeOut(address, stay) }
+                function groupMoveWindow(address: string, dst: string): void { root.groupMoveWindow(address, dst) }
+                readonly property string frontName: workspace ? workspace.name : ""
+                // A group card's right-click menu: "Take out: <app>" per window and "Ungroup all"; none for a single window or a
+                // workspace that is not a card here.
+                function menuRows(workspace: string): var {
+                    const wins = groupWindows[workspace] ?? []
+                    if (wins.length < 2) return []
+                    return wins.map(w => ({ label: "Take out: " + w.appId, address: w.address }))
+                        .concat([{ label: "Ungroup all", ungroup: workspace }])
+                }
+                // A group's windows by workspace name, for its card's pictures.
+                readonly property var groupWindows: {
+                    const out = {}
+                    for (let i = 0; i < groups.length; i++) out[groups[i].workspace] = groups[i].windows
+                    return out
                 }
                 // The dock (pinned apps) shows on every workspace; without it the rail shows only on a stage workspace with windows to list.
-                readonly property bool railVisible: Dock.on || (stageHere
-                    && (windows.length >= 2 || (windows.length >= 1 && root.opt("showWithOneWindow", false) === true)))
+                readonly property bool railVisible: Dock.on || (workspace !== null
+                    && (groups.length >= 2 || (groups.length >= 1 && root.opt("showWithOneWindow", false) === true)))
 
                 // Looks, all from settings.
                 readonly property string position: root.opt("railPosition", "left")
@@ -190,21 +231,24 @@ Scope {
                 readonly property real thickness: railThick + float
                 readonly property real bodyRadius: Theme.gridMode ? 0 : Math.min(Theme.barRadius, railThick / 2)
                 readonly property bool blurActive: railBlur.active
-                readonly property int captureVersion: root.captureVersion
 
-                // Stable cards: a ListModel diffed against `others`, so a refresh never recreates a screenshot.
+                // Stable cards: a ListModel diffed against `groups` by workspace, so a refresh never recreates a card. A card is
+                // created when its group leaves the front, and its pictures are taken then, while the windows' last frames are
+                // the ones that were on screen (a capture of a hidden window returns the last frame it drew; stage.md). They are
+                // not retaken while the group waits on the rail.
                 ListModel { id: cardList }
                 property alias cardModel: cardList
+                property int pictureBuilds: 0             // test hook: card pictures built (each one starts a capture)
 
                 function syncCards() {
-                    const list = win.railVisible ? win.others : []
+                    const list = win.railVisible ? win.groups : []
                     for (let i = cardList.count - 1; i >= 0; i--)
-                        if (!list.some(w => w.address === cardList.get(i).address)) cardList.remove(i)
+                        if (!list.some(g => g.workspace === cardList.get(i).workspace)) cardList.remove(i)
                     for (let i = 0; i < list.length; i++) {
-                        const w = list[i]
-                        const row = { address: w.address, appId: w.appId, title: w.title }
+                        const g = list[i]
+                        const row = { workspace: g.workspace, front: g.front, address: g.address, appId: g.appId, title: g.caption }
                         let at = -1
-                        for (let j = 0; j < cardList.count; j++) if (cardList.get(j).address === w.address) { at = j; break }
+                        for (let j = 0; j < cardList.count; j++) if (cardList.get(j).workspace === g.workspace) { at = j; break }
                         if (at < 0) cardList.insert(Math.min(i, cardList.count), row)
                         else {
                             cardList.set(at, row)
@@ -212,9 +256,8 @@ Scope {
                         }
                     }
                 }
-                onOthersChanged: syncCards()
+                onGroupsChanged: syncCards()
                 onRailVisibleChanged: { syncCards(); root.updateVisible() }
-                onFrontAddressChanged: root.captureVersion++
                 Component.onCompleted: syncCards()
 
                 function toplevelFor(address) {
@@ -224,19 +267,13 @@ Scope {
                     return null
                 }
                 function dockResolved(): var { return dockGrid.resolved() }
-                // The switch at the end of the rail: stage mode on or off for the workspace on this screen.
-                function setStage(on: bool): void { if (workspace) StageState.set(workspace.name, on) }
-                property alias switchItem: stageSwitch
-                // Its length along the rail: one tile on a side rail (the two icons sit across it), two tiles and a gap on a top or
-                // bottom one, where the rail is only one tile across.
-                readonly property real switchLen: sideRail ? tile : 2 * tile + gap
-                readonly property real switchRoom: switchLen + gap  // the switch and the gap before it, at the end of the rail
-                // The recent-files card (StackTile, stage.recentFiles) just before the switch, the switch's size (a small labelled card
-                // since 2026-12-05; it was a square preview of the newest file). endRoom is everything kept clear at the far end.
+                // The recent-files card (StackTile, stage.recentFiles) at the far end of the rail: one tile long on a side rail, two
+                // tiles and a gap on a top or bottom one, where the rail is only one tile across (the size the removed stage switch
+                // had). endRoom is everything kept clear at the far end.
                 property alias stackItem: stackTile
                 readonly property bool stackShown: root.opt("recentFiles", false) === true
-                readonly property real stackLen: switchLen
-                readonly property real endRoom: switchRoom + (stackShown ? stackLen + gap : 0)
+                readonly property real stackLen: sideRail ? tile : 2 * tile + gap
+                readonly property real endRoom: stackShown ? stackLen + gap : 0
                 readonly property real dockWidth: dockGrid.width
                 readonly property real dockHeight: dockGrid.height
                 // A pinned app's tile: focus its window when it has one, start it otherwise.
@@ -244,13 +281,27 @@ Scope {
                     if (id in Dock.running) focusWindow(Dock.running[id])
                     else Dock.launch(id)
                 }
+                // Spring-loading (SpringDrop.qml): a drag held over a card brings its window forward. The window that leaves the
+                // stage for the rail is blocked from springing back until the drag has left every card (springInside counts them).
+                property string springBlocked: ""
+                property int springInside: 0
+                onSpringInsideChanged: if (springInside <= 0) { springInside = 0; springBlocked = "" }
+                function springAllowed(address) {
+                    const a = Model.normalizeAddress(address)
+                    return a !== "" && a !== springBlocked
+                }
+                function springTo(address) {
+                    springBlocked = frontAddress
+                    focusWindow(address)
+                }
                 function focusWindow(address) {
                     const target = Model.normalizeAddress(address)
                     // Focusing a window warps the cursor to its centre (Hyprland cursor.no_warps is off). From the rail the
                     // pointer should stay on the card, so no_warps is on for exactly this one focus and then put back to
                     // what it was. `target` is a validated 0x-hex address, so it is safe inside the Lua text.
                     if (target !== "") Quickshell.execDetached(["hyprctl", "eval",
-                        "local nw = hl.get_config('cursor.no_warps'); hl.config({cursor={no_warps=true}}); "
+                        "if bbkos_group_fade_window then bbkos_group_fade_window('" + target + "') end; "
+                        + "local nw = hl.get_config('cursor.no_warps'); hl.config({cursor={no_warps=true}}); "
                         + "hl.dispatch(hl.dsp.focus({window='address:" + target + "'})); hl.config({cursor={no_warps=nw}})"])
                 }
 
@@ -362,7 +413,7 @@ Scope {
                     Flickable {
                         id: flick
                         anchors.fill: parent
-                        anchors.bottomMargin: win.sideRail ? win.endRoom : 0      // the recent-files tile and the stage switch have the far end
+                        anchors.bottomMargin: win.sideRail ? win.endRoom : 0      // the recent-files tile has the far end
                         anchors.rightMargin: win.sideRail ? 0 : win.endRoom
                         contentWidth: win.sideRail ? width : Math.max(width, content.width + 2 * win.padding)
                         contentHeight: win.sideRail ? Math.max(height, content.height + 2 * win.padding) : height
@@ -414,28 +465,15 @@ Scope {
                         }
                     }
 
-                    // The recent-files tile, one gap before the switch (stage.recentFiles; docs/modules/dock.md).
+                    // The recent-files tile at the far end of the rail (stage.recentFiles; docs/modules/dock.md).
                     StackTile {
                         id: stackTile
                         rail: win
                         visible: win.stackShown
-                        x: win.sideRail ? win.padding : body.width - win.padding - win.switchLen - win.gap - win.stackLen
-                        y: win.sideRail ? body.height - win.padding - win.switchLen - win.gap - win.stackLen : win.padding
+                        x: win.sideRail ? win.padding : body.width - win.padding - win.stackLen
+                        y: win.sideRail ? body.height - win.padding - win.stackLen : win.padding
                         width: win.sideRail ? win.crossSize : win.stackLen
                         height: win.sideRail ? win.stackLen : win.crossSize
-                    }
-
-                    // Stage mode for this workspace, at the far end of the rail (the bottom of a side rail, the right end of a top or
-                    // bottom one; the end of the contents when hugging). The rail's inner width across a side rail.
-                    StageSwitch {
-                        id: stageSwitch
-                        rail: win
-                        on: win.stageHere
-                        x: win.sideRail ? win.padding : body.width - win.padding - win.switchLen
-                        y: win.sideRail ? body.height - win.padding - win.switchLen : win.padding
-                        width: win.sideRail ? win.crossSize : win.switchLen
-                        height: win.sideRail ? win.switchLen : win.crossSize
-                        onPicked: stage => win.setStage(stage)
                     }
                 }
             }

@@ -43,7 +43,7 @@ Modules of the tool: `settings.py` (defaults, `RANGES`, validate/clamp, load wit
 | `bbkos-theme set KEY VALUE` | Validate and clamp one setting (`windows.rounding 12`), apply, then write `settings.json`. `set wallpaper.path` is rejected with a pointer to `wallpaper set/clear` |
 | `bbkos-theme wallpaper set [--] FILE` | Copy FILE in as `current.<ext>` (png, jpg, jpeg, webp, bmp, gif; 40 MB cap), store the copy's path in `wallpaper.path`, apply. `--` guards a leading dash |
 | `bbkos-theme wallpaper clear` | No wallpaper (plain colour, colours from the fallback `#7aa2f7`), apply |
-| `bbkos-theme reset [TARGET...]` | Defaults for each TARGET, a section (`--help` lists all 27) or one key (`windows.rounding`; since 2026-10-28), in one write and one apply; no TARGET: everything. `reset wallpaper` and `reset` also delete the wallpaper copy; `wallpaper.path` alone is refused. An unknown target exits 2 and changes nothing |
+| `bbkos-theme reset [TARGET...]` | Defaults for each TARGET, a section (`--help` lists all 29) or one key (`windows.rounding`; since 2026-10-28), in one write and one apply; no TARGET: everything. `reset wallpaper` and `reset` also delete the wallpaper copy; `wallpaper.path` alone is refused. An unknown target exits 2 and changes nothing |
 | `bbkos-theme avatar set [--] FILE` / `avatar clear` | (2026-10-28.) The lock screen avatar: copies FILE (png, jpg, jpeg, webp; at most 10 MB) to `~/.local/share/bbkos/avatar/avatar-<first 12 hex of its SHA-256>.<ext>` (`BBKOS_AVATAR_DIR` overrides; `avatar.py`), records the path in `lock.avatar`, applies, then removes older copies; a failed apply removes the new copy. `clear` goes back to the shipped picture. `set lock.avatar` is refused |
 | `bbkos-theme defaults` | (2026-10-28.) JSON `{"defaults": ..., "gridMode": ..., "gridRoundOff": ...}`: the built-in defaults, the values grid mode puts in place (`GRID_OVERRIDES`) and the radii it also squares unless `shell.gridRoundControls` is on (`GRID_ROUND_OFF`). The settings window reads it once to mark changed rows and to show "Set by grid mode" |
 | `bbkos-theme status` | Paths, whether the three generated files exist, `fresh: yes\|no (run bbkos-theme apply)\|unknown`, wallpaper, mode, scheme |
@@ -102,6 +102,7 @@ The tool clamps; the UI uses the same ranges. Keys are flat (`windows.shadowEnab
 | `bar.iconGap` | 2 | 1-6 spaces between a widget's icon and its text (`bar.md`) |
 | `bar.iconsOnly` | false | bool; every bar widget draws its icon only, and notifications and updates show a dot instead of a count (`bar.md`) |
 | `capture.autosave` / `directory` / `editorMode` | true / `~/Pictures/Screenshots` / overlay | bool / `~/...` or absolute path / overlay, window; written to `~/.config/omasnap/omasnap.conf` by `apply` (`capture.md`) |
+| `capture.preview` | true | bool; off: `bbkos-snap` runs omasnap's quick output, no preview card (read by `bbkos-snap`, not written to `omasnap.conf`; `capture.md` "Earlier previews") |
 | `capture.recordArea` / `recordAudio` / `recordCamera` | region / desktop / false | region, screen / none, desktop, mic, both / bool |
 | `capture.recordCameraSize` / `recordCameraMirror` | medium / true | small, medium, large / bool |
 | `capture.recordQuality` / `recordFps` / `recordDirectory` | very_high / 60 / `~/Videos` | medium, high, very_high, ultra / 30 or 60 / path as `directory` |
@@ -117,11 +118,12 @@ The tool clamps; the UI uses the same ranges. Keys are flat (`windows.shadowEnab
 | `touchpad.wsSwipeCancelRatio` | 0.5 | 0.0-1.0 |
 | `touchpad.wsSwipeInvert` / `wsSwipeDirectionLock` / `wsSwipeCreateNew` | true / true / true | bool |
 | `touchpad.wsSwipeForever` | false | bool |
+| `touchpad.wsSwipeTouch` | false | bool; workspace swipe on the touchscreen, one finger dragged in from the left or right edge (Hyprland `workspace_swipe_touch`); it shares the cancel point with the touchpad swipe |
 | `touchpad.swipe3Up` / `swipe3Down` | none | none, workspace, close, fullscreen, float, special |
 | `touchpad.swipe4Up` / `swipe4Down` / `swipe4Left` / `swipe4Right` | none | none, workspace, close, fullscreen, float, special |
 
 Touchpad values are written into `hypr-theme.lua` (one `hl.config` call) and applied with a full `hyprctl reload`.
-Three-finger left and right are Hyprland's built-in workspace swipe and cannot be set per direction: Hyprland ignores
+Three-finger left and right switch desktops (`bbkos_swipe`, `stage.md`; Hyprland's built-in workspace swipe until 2026-12-22) and cannot be set per direction: Hyprland ignores
 a per-direction gesture for the same finger count when the horizontal one exists.
 
 The `overview` / `overview-close` swipe actions were removed with the workspace overview on 2026-10-31; a saved swipe that

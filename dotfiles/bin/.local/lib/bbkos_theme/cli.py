@@ -26,7 +26,7 @@ usage: bbkos-theme COMMAND
 sections: {sections}
 environment: BBKOS_SETTINGS, BBKOS_STATE_DIR, BBKOS_SHARE_DIR, BBKOS_AVATAR_DIR override the paths"""
 
-SECTIONS = ("shell", "windows", "touchpad", "bar", "stage", "capture", "camera", "terminal", "lock", "calendar", "idle", "notifications", "keyboard", "mouse", "cursor", "nightlight", "behavior", "clock", "clipboard", "session", "launcher", "privacy", "media", "wellbeing", "colors", "wallpaper", "power")
+SECTIONS = ("shell", "windows", "touchpad", "bar", "stage", "capture", "camera", "terminal", "lock", "calendar", "idle", "notifications", "keyboard", "mouse", "cursor", "nightlight", "behavior", "clock", "clipboard", "session", "launcher", "privacy", "media", "wellbeing", "colors", "wallpaper", "power", "branding", "profile")
 
 USAGE = USAGE.replace("{sections}", ", ".join(SECTIONS))
 

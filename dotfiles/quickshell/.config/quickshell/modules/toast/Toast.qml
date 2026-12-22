@@ -55,8 +55,7 @@ Scope {
 
     // Tailscale pushes its state over a local socket: one line per change, nothing while it stays the same. State 6 is Running.
     property int vpnState: -1
-    Process {
-        running: true
+    Listener {
         command: ["tailscale", "debug", "watch-ipn", "-initial"]
         stdout: SplitParser {
             onRead: line => {

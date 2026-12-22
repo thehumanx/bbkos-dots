@@ -17,6 +17,7 @@ DISPATCH_ARGS = {
     "window.resize": (),
     "layout": ("layout",),
     "workspace.toggle_special": ("name",),
+    "workspace.step": ("direction",),
 }
 
 
@@ -69,8 +70,9 @@ CATALOGUE = [
           "bbkos-brightness", True),
 
     # omasnap (docs/modules/capture.md): the same key opens and closes its overlay. Smart selection: drag a region, click a
-    # window, click empty space for the monitor; the editor and OCR open from the preview.
-    _exec("screenshot-region", "Screenshot (select region or window)", "Screenshots", "omasnap", "omasnap"),
+    # window, click empty space for the monitor; the editor and OCR open from the preview. bbkos-snap keeps earlier previews
+    # out of the new screenshot.
+    _exec("screenshot-region", "Screenshot (select region or window)", "Screenshots", "bbkos-snap", "omasnap"),
     # bbkos-record (capture.md): stops a running recording, otherwise opens the options panel (the old Omarchy key's behaviour).
     _exec("record-menu", "Screen recording (stop, or open the options)", "Screenshots",
           "bbkos-record stop || qs ipc call panel toggle record", "bbkos-record"),
@@ -79,8 +81,6 @@ CATALOGUE = [
     _exec("dictation-toggle", "Dictation (start or stop)", "Shell",
           'voxtype record toggle || notify-send -a bbkos "Dictation" "Voxtype is not running: systemctl --user status voxtype"', "voxtype"),
     _exec("toggle-bar", "Hide or show the bar", "Shell", "qs ipc call bar toggle", "qs"),
-    # Stage mode for the focused workspace until the next boot (docs/modules/stage.md); no default key.
-    _exec("stage-workspace", "Stage mode for this workspace", "Shell", "qs ipc call stagews toggle ''", "qs"),
     _exec("ocr-text", "Copy text from a screen region (OCR)", "Screenshots", "bbkos-ocr", "bbkos-ocr"),
 
     # The default terminal (Settings, Default apps: ~/.config/xdg-terminals.list, read by `uwsm app -T`).
@@ -118,9 +118,9 @@ CATALOGUE += [
     _dispatch("move-to-special", "Move window to scratchpad", "Workspaces",
               "window.move", workspace="special:magic"),
     _dispatch("scroll-workspace-next", "Next workspace", "Workspaces",
-              "focus", workspace="e+1"),
+              "workspace.step", direction="next"),
     _dispatch("scroll-workspace-prev", "Previous workspace", "Workspaces",
-              "focus", workspace="e-1"),
+              "workspace.step", direction="prev"),
     _dispatch("drag-window", "Drag window", "Mouse", "window.drag"),
     _dispatch("resize-window", "Resize window", "Mouse", "window.resize"),
 ]

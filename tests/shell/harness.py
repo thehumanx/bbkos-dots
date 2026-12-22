@@ -44,8 +44,8 @@ STUBBED = ("sudo", "systemctl", "loginctl", "brightnessctl", "ddcutil", "bbkos-b
 HOME_PREFIX = str(Path(tempfile.gettempdir()) / "bbkos-shelltest-")
 
 # Stand-ins the shell calls by itself at start (test_start checks nothing else appears): the power helper (PowerTuning
-# runs it at login) and the update check (Updates).
-ALLOWED_AT_START = frozenset({"bbkos-power-apply", "checkupdates"})
+# runs it at login), the update check (Updates) and the read-only list of camera users (Privacy; no other bbkos-camera call).
+ALLOWED_AT_START = frozenset({"bbkos-power-apply", "checkupdates", "bbkos-camera users"})
 
 # WARN lines a test shell is expected to print: the live shell owns these D-Bus services.
 EXPECTED_WARNINGS = [
@@ -55,6 +55,8 @@ EXPECTED_WARNINGS = [
     re.compile(r"failed to register listener on path \"/org/quickshell/PolkitAgent\""),
     # Qt's text-input bookkeeping when a popup with a text field (timer, Wi-Fi password) closes; the live shell logs it too
     re.compile(r"QWaylandTextInputv3::disableSurface"),
+    # the installed Quickshell is older than the installed Qt: a fact about the packages, not the code; bbkos-check reports it
+    re.compile(r"Quickshell was built against Qt [\d.]+ but the system has updated to Qt [\d.]+"),
     # a fresh home has no screen-time file yet: the first read fails once, as on a first login
     re.compile(r"ScreenTime\.qml\[\d+:\d+\]: Read of .*/screentime\.json failed: File does not exist"),
 ]
@@ -197,7 +199,7 @@ def start_compositor_for_test_only() -> subprocess.Popen:
 
 
 def _dispatch(lua: str) -> None:
-    """A Hyprland 0.56 dispatcher (Lua: `hl.dsp...`); raises unless hyprctl answers "ok". (The old `hyprctl dispatch
+    """A Hyprland (0.56 and later) dispatcher (Lua: `hl.dsp...`); raises unless hyprctl answers "ok". (The old `hyprctl dispatch
     name args` form only prints a Lua error, which went unnoticed here until 2026-10-29.)"""
     r = subprocess.run(["hyprctl", "dispatch", lua], capture_output=True, text=True, timeout=5)
     if r.stdout.strip() != "ok":
@@ -313,6 +315,7 @@ class TestShell:
             "BBKOS_LOGIND_HELPER": str(self.home / "stubs/bbkos-logind-apply"),
             "BBKOS_KITTY_COMM": "bbkos-shelltest-no-kitty",      # bbkos-theme's kitty reload signals no real kitty
             "BBKOS_CLIP_DIR": str(self.home / "clip"),           # the clipboard picker empties its folder: not the live one
+            "BBKOS_GROUPS_STATE": str(self.home / "groups.state"),   # the rail reads this, never the live session's
         }
         if os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
             env["DBUS_SESSION_BUS_ADDRESS"] = os.environ["DBUS_SESSION_BUS_ADDRESS"]

@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# bbkos-session-lock: the lock at the start of a session (hyprland.lua), which is the login screen after a boot
+# (docs/modules/session.md, "Autologin and lock"). Starts bbkos-lock and makes sure the session really gets locked.
+# If it does not, after 3 tries (or one that hangs), the session ends, and greetd shows its password login: the automatic
+# login only happens once per boot. That is done once per boot too: if the lock fails again after the password was typed
+# there, the desktop stays open with a warning, otherwise a broken lock screen would throw you out for ever.
+# `hyprctl locked` answers true or false; any other answer is taken as locked, so an update that changes it cannot end
+# a good session. BBKOS_SESSION_LOCK_{MARK,WAIT,PAUSE} are for the tests.
+mark=${BBKOS_SESSION_LOCK_MARK:-/tmp/bbkos-session-lock-failed-$UID}      # /tmp: outlives a logout, not a reboot
+wait_s=${BBKOS_SESSION_LOCK_WAIT:-20}
+pause=${BBKOS_SESSION_LOCK_PAUSE:-1}
+
+unlocked() { [ "$(hyprctl locked 2>/dev/null | head -n1)" = false ]; }
+
+for try in 1 2 3; do
+    bbkos-lock &
+    pid=$!
+    seen=0; end=$((SECONDS + wait_s))
+    while kill -0 "$pid" 2>/dev/null; do
+        if ! unlocked; then seen=1; break; fi
+        [ "$SECONDS" -lt "$end" ] || break 2                # running, but the screen is not locked: hung
+        sleep 0.1
+    done
+    wait "$pid" && [ "$seen" = 1 ] && exit 0                # locked, then ended cleanly: the password
+    if unlocked; then
+        [ "$seen" = 0 ] || exit 0                           # it was locked and is not any more: only the password does that
+    elif pgrep -x hyprlock >/dev/null; then
+        exit 0                                              # another lock screen is up
+    fi
+    echo "bbkos-session-lock: the lock screen did not start, or died (try $try)" >&2
+    sleep "$pause"
+done
+
+unlocked || exit 0                                          # still locked (or no clear answer): nothing is open
+if [ -O "$mark" ]; then
+    sleep "$pause"
+    notify-send -a bbkos -u critical "The lock screen does not work" "Your desktop is open and will not lock. Run bbkos-check."
+    exit 0
+fi
+: >"$mark"
+echo "bbkos-session-lock: no lock screen: ending the session, the password login comes next" >&2
+uwsm stop

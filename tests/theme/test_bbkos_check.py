@@ -9,6 +9,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -286,21 +287,65 @@ class CrashCheckTest(unittest.TestCase):
         env = {"PATH": f"{fake}:/usr/bin:/bin", "HOME": tmp.name, "BBKOS_CHECK_ONLY": "crashes"}
         return subprocess.run([str(CHECK)], env=env, capture_output=True, text=True, timeout=30)
 
-    def test_names_each_crashed_program_and_counts_it(self):
-        dumps = [{"exe": "/usr/lib/electron44/electron", "size": 1356241940},
-                 {"exe": "/usr/lib/xdg-desktop-portal-hyprland", "size": 840000},
-                 {"exe": "/usr/lib/xdg-desktop-portal-hyprland", "size": 841000}]
-        r = self.run_check(json.dumps(dumps))
+    PORTAL = {"exe": "/usr/lib/xdg-desktop-portal-hyprland", "size": 840000}
+    ELECTRON = {"exe": "/usr/lib/electron44/electron", "size": 1356241940}
+
+    def test_a_desktop_program_fails_with_its_name_and_count(self):
+        r = self.run_check(json.dumps([self.PORTAL, self.PORTAL]))
         self.assertEqual(r.returncode, 1)
-        self.assertIn("FAIL  coredumps in this session:", r.stdout)
+        self.assertRegex(r.stdout, r"FAIL  .*desktop.*\n +2 xdg-desktop-portal-hyprland \(/usr/lib/xdg-desktop-portal-hyprland\)\n")
+
+    def test_an_app_crash_is_a_note_not_a_failure(self):
+        # 2026-12-22: 30 crashes of the owner's own app made every update end in "FAILED"
+        r = self.run_check(json.dumps([self.ELECTRON, {"exe": "/home/x/Codes/app/bin/app", "size": 1}]))
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertRegex(r.stdout, r"note  .*apps.*\n")
         self.assertRegex(r.stdout, r"\n +1 electron \(/usr/lib/electron44/electron\)\n")
-        self.assertRegex(r.stdout, r"\n +2 xdg-desktop-portal-hyprland \(/usr/lib/xdg-desktop-portal-hyprland\)\n")
+        self.assertRegex(r.stdout, r"\n +1 app \(/home/x/Codes/app/bin/app\)\n")
         self.assertNotIn("1.2G", r.stdout)
+
+    def test_a_desktop_name_outside_usr_is_an_app(self):
+        r = self.run_check(json.dumps([{"exe": "/home/x/build/quickshell", "size": 1}]))
+        self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_both_kinds_are_listed_apart(self):
+        r = self.run_check(json.dumps([self.PORTAL, self.ELECTRON]))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("FAIL", r.stdout)
+        self.assertIn("note", r.stdout)
 
     def test_no_dumps_is_ok(self):
         r = self.run_check("")                       # coredumpctl prints nothing (and exits 1) when there are none
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("ok    no crashes (coredumps) in this session", r.stdout)
+
+
+class AwakeCheckTest(unittest.TestCase):
+    """Awake mode survives a reboot, so one forgotten for weeks leaves the laptop never locking itself
+    (BBKOS_CHECK_ONLY=awake, the flag file is dated by the test)."""
+
+    def run_check(self, age_days):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        if age_days is not None:
+            flag = Path(tmp.name) / "bbkos/awake"
+            flag.parent.mkdir()
+            flag.touch()
+            then = time.time() - age_days * 86400
+            os.utime(flag, (then, then))
+        env = {"PATH": "/usr/bin:/bin", "HOME": tmp.name, "XDG_STATE_HOME": tmp.name, "BBKOS_CHECK_ONLY": "awake"}
+        return subprocess.run([str(CHECK)], env=env, capture_output=True, text=True, timeout=30)
+
+    def test_on_for_days_is_a_note(self):
+        r = self.run_check(5.5)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertRegex(r.stdout, r"note  awake mode has been on for 5 days.*lock")
+
+    def test_switched_on_today_or_off_says_nothing(self):
+        for age in (0.1, None):
+            r = self.run_check(age)
+            self.assertEqual(r.returncode, 0, r.stdout)
+            self.assertNotIn("awake", r.stdout)
 
 
 class HyprLoadCheckTest(unittest.TestCase):

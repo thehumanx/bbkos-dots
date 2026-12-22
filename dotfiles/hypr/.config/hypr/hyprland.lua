@@ -71,9 +71,10 @@ bbkos_load("hypr-monitors.lua")
 -- Or execute your favorite apps at launch like this:
 --
 -- Lock at the start of every session: greetd logs in once at boot (scripts/install-autologin.sh) and hyprlock is the
--- login screen. bbkos-lock is flock-guarded, so it can never start twice. A login through tuigreet after a logout also
+-- login screen. bbkos-session-lock runs bbkos-lock (flock-guarded, so it can never start twice) and tries again if the
+-- screen does not get locked; after three tries it ends the session, back to the password login. A login through tuigreet after a logout also
 -- asks for the password once more; that is the price of a lock that cannot be skipped.
-hl.on("hyprland.start", function () hl.exec_cmd("bbkos-lock") end)
+hl.on("hyprland.start", function () hl.exec_cmd("bbkos-session-lock") end)
 
 -- hl.on("hyprland.start", function () 
 --   hl.exec_cmd(terminal)
@@ -264,18 +265,7 @@ hl.config({
     },
 })
 
-hl.gesture({
-    fingers = 3,
-    direction = "horizontal",
-    action = "workspace"
-})
-
--- Example per-device config
--- See https://wiki.hypr.land/Configuring/Advanced-and-Cool/Devices/ for more
-hl.device({
-    name        = "epic-mouse-v1",
-    sensitivity = -0.5,
-})
+-- The three-finger swipe is set after bbkos-groups.lua is loaded, below.
 
 
 ---------------------
@@ -288,6 +278,23 @@ local mainMod = "SUPER" -- Sets "Windows" key as main modifier
 -- No `locked = true`: the menu must not be reachable from the lock screen. The bind itself lives in keybinds.json.
 -- Editable binds: generated from ~/.config/bbkos/keybinds.json by bbkos-keybinds (see docs/modules/keybindings.md).
 bbkos_load("hypr-binds.lua")
+
+-- Stage groups: each group is its own workspace; new windows open alone (docs/modules/stage.md). A static file next to
+-- this one, loaded like the generated files: under pcall, its failure reported to bbkos-check.
+do
+    local path = (os.getenv("HOME") or "") .. "/.config/hypr/bbkos-groups.lua"
+    local f = io.open(path, "r")                 -- not linked yet (Stow): skipped, as bbkos_load skips a missing file
+    local ok, err = true, nil
+    if f then f:close(); ok, err = pcall(dofile, path) end
+    if not ok then
+        bbkos_load_errors[#bbkos_load_errors + 1] = "bbkos-groups.lua: " .. tostring(err)
+        hl.notification.create({ text = "bbkOS: bbkos-groups.lua did not load (run bbkos-check)", timeout = 15000 })
+    end
+end
+
+-- Three fingers left and right: the next or previous desktop, whatever its groups (docs/modules/stage.md). Without the
+-- groups file, Hyprland's own workspace swipe.
+hl.gesture({ fingers = 3, direction = "horizontal", action = BBKOS_SWIPE or "workspace" })
 
 -- The last generated file is loaded: record this load's failures for bbkos-check (an empty file = all loaded).
 do

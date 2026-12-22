@@ -62,6 +62,7 @@ hl.config({
     workspace_swipe_direction_lock = true,
     workspace_swipe_create_new = true,
     workspace_swipe_forever = false,
+    workspace_swipe_touch = false,
   },
 })
 hl.env("XCURSOR_THEME", "Afterglow-cursors")
@@ -85,3 +86,4 @@ hl.animation({ leaf = "fadeLayersOut", enabled = true, speed = 1.2, bezier = "bb
 hl.animation({ leaf = "workspaces", enabled = true, speed = 2.6, bezier = "bbkDrawer", style = "slide" })
 hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 2.4, bezier = "bbkDrawer", style = "slidevert" })
 hl.animation({ leaf = "zoomFactor", enabled = true, speed = 3, bezier = "bbkOut" })
+BBKOS_WS_ANIM = { enabled = true, speed = 2.6, bezier = "bbkDrawer", style = "slide", fade_speed = 1.5 }

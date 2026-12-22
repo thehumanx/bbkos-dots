@@ -2,6 +2,41 @@
 
 What changed for people using bbkOS dots, newest first. Update with `git pull && ./install.sh --no-packages` (see "Update" in the README).
 
+## 2026-12-22
+
+Run the installer after pulling (`git pull && ./install.sh --no-packages`): this version adds files that must be linked.
+
+### New
+
+- **Stage groups: some apps alone, some side by side.** Every app opens on its own, and the rail shows a card for each. Drag a card onto another and the two tile together as one group; the group's card lists its windows, and each row can be clicked or dragged out on its own. Right-click a card, or use "Take window out of group" in the menu, to undo it. `Alt+Tab` steps one group at a time.
+- **Drop a file into a hidden window.** Drag a file over a card or a running pinned app and hold it there for half a second: that window comes forward and you can drop the file into it.
+- **Touchscreen edge swipe.** Switch workspaces with one finger from the left or right screen edge: Settings > Mouse and touchpad > Gestures, "Touchscreen edge swipe" (off by default). It still steps through the groups of a workspace one by one.
+- **Screenshots without the preview card.** Settings > Capture and camera > Screenshots and recording, "Show preview". An earlier preview also no longer ends up in your next screenshot.
+- **The touchpad repairs itself (optional).** If you installed `bbkos-touchpad-watch`, it now reloads the driver when the touchpad drops to mouse mode, at most three times an hour. Run `sudo scripts/install-touchpad-watch.sh` again to get it. No real fault has been repaired with it yet, so tell us how it goes.
+- **`bbkos-update` warns about a Qt update without a matching Quickshell**, which can crash the bar, and asks before going on.
+
+### Changed
+
+- **The bar shows one number per workspace**, and a three-finger swipe goes to the next workspace, not the next group. The switch happens as soon as the swipe is recognised (Settings > Mouse and touchpad > Gestures, "Swipe distance" and "Cancel point"); the screen no longer follows your fingers.
+- **Laptop brightness** reacts much faster to the slider and the keys.
+- **Suspend in the menu** now hibernates after the usual delay, like closing the lid.
+- **If the lock screen cannot start after an automatic login**, bbkOS tries three times and then returns to the password login, instead of leaving the desktop open.
+- **`bbkos-check`** fails only when a program of the desktop crashed; crashes of your own apps are a note. It also notes "keep awake" left on for a day or more.
+
+### Fixed
+
+- Extracting a damaged archive keeps the files that came out, and says so.
+- The charger, camera and VPN indicators recover when their helper stops.
+- The update check gives up after 10 minutes instead of blocking later checks.
+- A phone-mirroring password stays out of the clipboard history.
+- Apps rank before commands again in the menu when both match equally well.
+- `bbkos-theme reset` accepts `branding` and `profile`.
+
+### Removed
+
+- **The tiled/stage switch and `Super+Alt+S`.** Stage is how every workspace works now; to tile windows, drag their cards together. If `bbkos-keybinds` warns about the old shortcut, remove it with `bbkos-keybinds remove stage-workspace`.
+- `bbkos-screenshot` (use `bbkos-snap`, on `Super+Shift+S`) and `bbkos-camera-users` (use `bbkos-camera users`).
+
 ## 2026-12-12
 
 ### New

@@ -18,6 +18,11 @@ SettingsPage {
             hint: "On: every capture is copied and saved. Off: copied only; save one from its preview or the editor."
             key: "capture.autosave"
         }
+        SettingToggle {
+            label: "Show preview"
+            hint: "The small card bottom right after a screenshot (edit, pin, drag into an app). Off: copied and saved only."
+            key: "capture.preview"
+        }
         SettingText {
             label: "Save folder"
             hint: "A path under your home (~/...) or absolute"

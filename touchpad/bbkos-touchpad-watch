@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""bbkos-touchpad-watch: a diagnostic logger for the touchpad's mouse-mode fault (docs/modules/touchpad.md).
+"""bbkos-touchpad-watch: finds, logs and repairs the touchpad's mouse-mode fault (docs/modules/touchpad.md).
 
 The Synaptics touchpad sometimes leaves Precision Touchpad mode and reports as a plain mouse: its "Touchpad" evdev node
 goes silent and the cursor moves through its "Mouse" node (REL_X/REL_Y), so 2-finger scrolling and gestures stop.
@@ -7,8 +7,12 @@ In touchpad mode the Mouse node sends no motion at all (measured 2026-11-13), so
 
 This logs, to /var/log/bbkos-touchpad-watch.log, every charger plug/unplug, monitor connect/disconnect, wake from sleep
 and input device add/remove, and then judges each one by the FIRST touch after it: still touchpad mode (OK) or mouse
-mode (FAULT). A fault with no such event before it is logged too, with the kernel lines of that window. It only reads
-(/proc, /sys, the two touchpad nodes, udev events, the kernel log); it never resets the touchpad and logs no positions.
+mode (FAULT). A fault with no such event before it is logged too, with the kernel lines of that window. It logs no
+positions.
+
+Since 2026-12-22 it also repairs a fault: it runs the root helper bbkos-touchpad-reload (the same one bbkos-touchpad-reset
+uses), once per fault and at most REPAIR_MAX times an hour. After a wake it first waits WAKE_GRACE seconds, because those
+faults often clear by themselves.
 
 Runs as root (reading /dev/input needs it) from bbkos-touchpad-watch.service; installed by
 scripts/install-touchpad-watch.sh. `bbkos-touchpad-watch --report [LOG]` summarises the log (no root needed).
@@ -33,6 +37,11 @@ ABS_MT_SLOT = 0x2F
 MULTI_TOOLS = {0x14D, 0x14E, 0x148, 0x14F}  # BTN_TOOL_DOUBLETAP, TRIPLETAP, QUADTAP, QUINTTAP
 EVENT = struct.Struct("llHHi")              # struct input_event on 64-bit: timeval, type, code, value (24 bytes)
 KERNEL_LINES = 30
+WAKE_GRACE = 10                             # seconds; self-cleared faults after a wake took 4-7 s (3 of them, 2026-12)
+REPAIR_MAX, REPAIR_WINDOW = 3, 3600         # at most 3 reloads an hour
+# In its own unit, not as a child: this service's sandbox has no writable /run (the helper's lock), and stopping or
+# reinstalling the service in the middle of a reload must not leave the driver unloaded.
+REPAIR = ["systemd-run", "--quiet", "--wait", "--pipe", "--collect", "/usr/local/sbin/bbkos-touchpad-reload"]
 
 
 def boottime():
@@ -109,6 +118,8 @@ class Watch:
         self.faulted = False
         self.fault_at = None
         self.last_touch = None     # time of the last touchpad-mode touch
+        self.repair_at = None      # when the current fault may be repaired (None: no fault, or already handled)
+        self.repairs = []          # times of the repairs within the last hour
 
     def event(self, now, desc, detail=""):
         self.log(f"EVENT {desc}" + (f" | {detail}" if detail else ""))
@@ -122,6 +133,7 @@ class Watch:
                 self.log("NOT JUDGED (happened in mouse mode): " + ", ".join(d for _, d, _ in self.pending))
             self.pending = []
             self.faulted = False
+            self.repair_at = None
         for t, desc, _ in self.pending:
             self.log(f"OK after: {desc} | touchpad mode at the first touch, {secs(now - t)} later")
         self.pending = []
@@ -132,6 +144,8 @@ class Watch:
         if self.faulted:
             return False
         self.faulted, self.fault_at = True, now
+        woke = any(desc == "woke from sleep" for _, desc, _ in self.pending)
+        self.repair_at = now + (WAKE_GRACE if woke else 0)
         since = ("since the watch started" if self.last_touch is None
                  else f"since the last touchpad-mode touch {secs(now - self.last_touch)} earlier")
         if self.pending:
@@ -141,6 +155,30 @@ class Watch:
             self.log(f"FAULT after: nothing | no charger, monitor, sleep or input event {since}")
         self.pending = []
         return True
+
+    def repair_due(self, now):
+        """Asked at every motion in mouse mode: should the driver be reloaded now? True once per fault."""
+        if self.repair_at is None or now < self.repair_at:
+            return False
+        self.repair_at = None
+        self.repairs = [t for t in self.repairs if now - t < REPAIR_WINDOW]
+        if len(self.repairs) >= REPAIR_MAX:
+            self.log(f"REPAIR skipped | already {REPAIR_MAX} in the last hour; run bbkos-touchpad-reset by hand")
+            return False
+        self.repairs.append(now)
+        return True
+
+
+def repair(log, command=None):
+    """Reload the touchpad driver through the root helper and log how it went. Takes about 2 s, at most about 8."""
+    log("REPAIR started | reloading the touchpad driver")
+    try:
+        r = subprocess.run(command or REPAIR, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError) as e:
+        log(f"REPAIR failed | {e}")
+        return
+    said = " ".join((r.stdout + r.stderr).split())
+    log(("REPAIR ok" if r.returncode == 0 else f"REPAIR failed (exit {r.returncode})") + f" | {said}")
 
 
 def report(path):
@@ -165,6 +203,7 @@ def report(path):
         for kind, (ok, fault) in sorted(tally.items(), key=lambda kv: (-kv[1][1], kv[0])):
             print(f"{kind.ljust(width)}  {ok:3}  {fault:5}")
     print(f"recoveries (touchpad mode again, e.g. after bbkos-touchpad-reset): {recovered}")
+    print(f"automatic repairs: {sum(' REPAIR ok ' in l for l in lines)} ok, {sum(' REPAIR failed' in l for l in lines)} failed")
     return 0
 
 
@@ -312,6 +351,8 @@ def run():
                 if w.motion(now):
                     for line in kernel_lines(last_touch_epoch):
                         log("KERNEL " + line)
+                if w.repair_due(now):
+                    repair(log)
             elif kind in ("touch", "multi"):
                 w.touch(now)
                 last_touch_epoch = time.time()

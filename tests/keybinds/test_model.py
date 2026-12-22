@@ -149,7 +149,7 @@ class LoadTest(unittest.TestCase):
     def test_missing_file_reads_defaults(self):
         with tempfile.TemporaryDirectory() as d:
             binds, warns = K.load_binds(Path(d) / "keybinds.json", DEFAULTS)
-        self.assertEqual(len(binds), 74)
+        self.assertEqual(len(binds), 73)
         self.assertEqual(warns, [])
 
     def test_malformed_row_is_skipped_rest_loads(self):
@@ -167,7 +167,7 @@ class LoadTest(unittest.TestCase):
             p = Path(d) / "keybinds.json"
             p.write_text("[]")
             binds, warns = K.load_binds(p, DEFAULTS)
-        self.assertEqual(len(binds), 74)
+        self.assertEqual(len(binds), 73)
         self.assertEqual(len(warns), 1)
         self.assertIn("keybinds.json", warns[0])
 
@@ -176,7 +176,7 @@ class LoadTest(unittest.TestCase):
             p = Path(d) / "keybinds.json"
             p.write_text("{nope")
             binds, warns = K.load_binds(p, DEFAULTS)
-        self.assertEqual(len(binds), 74)
+        self.assertEqual(len(binds), 73)
         self.assertIn("keybinds.json", warns[0])
 
 

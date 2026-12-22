@@ -1,21 +1,25 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Quickshell.Hyprland
 import qs
 import qs.components
+import "Desktops.js" as Desktops
 
-// Existing (non-special) workspaces; the focused one is highlighted. Click to switch.
+// One number per desktop (stage groups, docs/modules/stage.md: a desktop's groups are the workspaces "N", "N-2" ...);
+// the focused one is highlighted. A click goes to the desktop's last group in front (bbkos_group_go in
+// bbkos-groups.lua), or to workspace N if that file is not loaded.
 GridLayout {
     columns: Theme.barVertical ? 1 : 1000
     rowSpacing: 2
     columnSpacing: 2
 
     Repeater {
-        model: Hyprland.workspaces.values.filter(w => w.id > 0).sort((a, b) => a.id - b.id)
+        model: Desktops.desktops(Hyprland.workspaces.values.map(w => ({ name: w.name, focused: w.focused, active: w.active })))
 
         delegate: Txt {
             required property var modelData
-            text: modelData.id
+            text: modelData.n
             padding: 5
             horizontalAlignment: Text.AlignHCenter
             font.bold: modelData.focused
@@ -23,7 +27,11 @@ GridLayout {
 
             BarHit {
                 crossOnly: true
-                onClicked: modelData.activate()
+                // modelData.n is an integer from Desktops.js, so it is safe inside the Lua text.
+                // The fallback skips the workspace already in front: binds.workspace_back_and_forth would leave it.
+                onClicked: Quickshell.execDetached(["hyprctl", "eval", "if bbkos_group_go then bbkos_group_go(" + modelData.n
+                    + ") else local a = hl.get_active_workspace(); if not (a and a.name == \"" + modelData.n
+                    + "\") then hl.dispatch(hl.dsp.focus({ workspace = " + modelData.n + " })) end end"])
             }
         }
     }

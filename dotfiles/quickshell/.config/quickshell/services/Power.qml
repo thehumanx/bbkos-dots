@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.UPower
+import qs.components
 
 // Battery and power-profile state. All values are bindings fed by UPower / power-profiles-daemon over D-Bus.
 Singleton {
@@ -34,8 +35,8 @@ Singleton {
         command: ["sh", "-c", "for d in /sys/class/power_supply/*; do [ \"$(cat $d/type)\" = Battery ] && continue; [ \"$(cat $d/online 2>/dev/null)\" = 1 ] && exit 0; done; exit 1"]
         onExited: code => root.pluggedIn = code === 0
     }
-    Process {
-        running: true
+    Listener {
+        onStarted: debounce.restart()
         command: ["udevadm", "monitor", "--kernel", "--subsystem-match=power_supply"]
         stdout: SplitParser { onRead: line => { if (line.includes("power_supply")) debounce.restart() } }
     }

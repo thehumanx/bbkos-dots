@@ -234,6 +234,7 @@ def render_touchpad_parts(tp, extra=()):
         f'    workspace_swipe_direction_lock = {lua_bool(tp["wsSwipeDirectionLock"])},',
         f'    workspace_swipe_create_new = {lua_bool(tp["wsSwipeCreateNew"])},',
         f'    workspace_swipe_forever = {lua_bool(tp["wsSwipeForever"])},',
+        f'    workspace_swipe_touch = {lua_bool(tp["wsSwipeTouch"])},',
     ]
     config = ("  input = {\n" + "".join(l + "\n" for l in inp)
               + "    touchpad = {\n" + "".join(l + "\n" for l in pad) + "    },\n  },\n"
@@ -276,16 +277,22 @@ def render_motion(reduce, factor=1.0):
     anims = "".join(f'hl.animation({{ leaf = "{leaf}", enabled = {lua_bool(on)}, speed = {num(speed if factor == 1 else round(speed / factor, 2))}, '
                     f'bezier = "{curve}"' + (f', style = "{style}"' if style else "") + " })\n"
                     for leaf, on, speed, curve, style in rows)
-    return curves + anims
+    # Stage groups (bbkos-groups.lua) fade a switch between groups of one desktop, then put this back: the workspace
+    # animation as set above, and the fade's own speed (owner, 2026-12-22: desktop switches keep the slide).
+    sp = lambda v: num(v if factor == 1 else round(v / factor, 2))
+    ws = next(r for r in rows if r[0] == "workspaces")
+    hand = (f'BBKOS_WS_ANIM = {{ enabled = {lua_bool(ws[1])}, speed = {sp(ws[2])}, bezier = "{ws[3]}", style = "{ws[4]}", '
+            f'fade_speed = {sp(1.5)} }}\n')
+    return curves + anims + hand
 
 
 def render_hypr_lua(t, settings):
     w = settings["windows"]
     sh = settings["shell"]
     tp_config, tp_gestures = render_touchpad_parts(settings["touchpad"], render_input_extra(settings))
-    # Stage mode default for every workspace (each window opens alone, full size); off: the normal tiling layout. One
-    # workspace can differ until the next boot (StageState.qml adds a runtime workspace rule).
-    layout = "monocle" if settings["stage"]["enabled"] else "dwindle"
+    # Always the normal tiling layout: stage groups (bbkos-groups.lua) give each group its own workspace, so the window
+    # or group in front fills the screen by itself (docs/modules/stage.md).
+    layout = "dwindle"
     inactive = _rgba(t['gridEdge'], 'ff') if sh['gridMode'] else _rgba(t['borderInactive'], 'aa')
     # windows.activeBorder off: the focused window gets the inactive colour, so only the window's own border size remains.
     active = f'{{ colors = {{ "{_rgba(t["borderActive1"], "ee")}", "{_rgba(t["borderActive2"], "ee")}" }}, angle = 45 }}' if w['activeBorder'] else f'"{inactive}"'

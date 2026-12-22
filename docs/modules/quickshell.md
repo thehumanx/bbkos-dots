@@ -1,6 +1,6 @@
 # Module: Quickshell (research notes and API facts)
 
-Task 8. Quickshell 0.3.2 on Qt 6, Hyprland 0.56.2 (Lua config). Code lives in `dotfiles/quickshell/.config/quickshell/`. This file records what was learned, so changes (and a future agent) do not have to rediscover it.
+Task 8. Quickshell 0.3.2 on Qt 6, Hyprland 0.57.2 (Lua config; 0.56.2 when this file was started, so measurements dated before 2026-12-18, when 0.57.2 was installed, were on 0.56.x). Code lives in `dotfiles/quickshell/.config/quickshell/`. This file records what was learned, so changes (and a future agent) do not have to rediscover it.
 
 ## Community configs studied (read-only, ideas only)
 
@@ -52,6 +52,7 @@ Config: `dotfiles/quickshell/.config/quickshell/` (stowed with folding to `~/.co
 | `services/Updates.qml` | Singleton: pending repo updates from `checkupdates`, one 30-minute timer (the one deliberate polling timer; 5 minutes after a failed check). Only started while the bar's Updates widget is in the layout. IPC: `qs ipc call updates status` / `refresh` |
 | `services/ActiveWindow.qml` | Singleton: the focused window for the bar's title cell; clears Quickshell's stale `activeToplevel` when Hyprland reports no window (an empty workspace). IPC: `qs ipc call activewindow status` (see `dock.md`, Window title) |
 | `components/{Txt,Picker}.qml` | Shared text style; the search-and-pick overlay of the clipboard picker (optional preview beside the list) |
+| `components/Listener.qml` | A `Process` for a helper that runs as long as the shell (charger, camera, Tailscale watch): started again when it ends, after 2 s, then 4, 8, ... up to 5 min (2026-12-22; before, a dead helper stayed dead until a shell restart) |
 | `components/{Button,Toggle,StepBar}.qml` | Primitives (the model owns the state); `Slider.qml` was removed 2026-10-29 |
 | `components/{PopupHeader,PopupSection}.qml` | The title line and the parts of a bar popup, in the settings look (`design.md` section 5) |
 | `components/FileUrl.js` | Pragma-library `toUrl(path)`: safe `file://` URL (each segment percent-encoded); used by `Wallpaper.qml` and `PageWallpaper.qml` |
@@ -71,8 +72,8 @@ Every popup module uses `LazyLoader`: its window exists only while visible.
 |---|---|
 | `launcher toggle` / `close` | `Super+R` (`hyprland.lua`, `menu`) |
 | `clipboard toggle` | `Super+Shift+V` |
-| `osd brightnessOn <percent> <screen>` / `osd brightness <percent>` | `~/.local/bin/bbkos-brightness` (brightness keys; the backlight emits no change events; the bar appears on the named screen, the focused one for the old form) |
-| `display status` / `refresh` / `refreshBrightness NAME` / `setBrightness NAME N` / `keyBrightness NAME up|down|up1|down1` / `setScale` / `setMode` / `setLayout` / `keep` / `revert`; `panel toggleOn PANEL SCREEN` | Display widget (`docs/modules/displays.md`); `bbkos-brightness` calls `keyBrightness` for an external monitor (answers `ok` or ""), else `refreshBrightness` |
+| `osd brightnessOn <percent> <screen>` / `osd brightness <percent>` | `~/.local/bin/bbkos-brightness` (brightness keys, only when the shell's `keyBrightnessAt` could not take the press; the backlight emits no change events; the bar appears on the named screen, the focused one for the old form) |
+| `display status` / `refresh` / `refreshBrightness NAME` / `setBrightness NAME N` / `keyBrightness NAME up|down|up1|down1` / `keyBrightnessAt X Y up|down|up1|down1` / `setScale` / `setMode` / `setLayout` / `keep` / `revert`; `panel toggleOn PANEL SCREEN` | Display widget (`docs/modules/displays.md`); `bbkos-brightness` calls `keyBrightnessAt` with the pointer position (answers `ok` or ""); only on "" does it run the tool, then `refreshBrightness` |
 | `notifications status` / `markAllRead` / `clear` / `dismiss KEY` | Test hooks and the notification panel (`docs/modules/notifications.md`) |
 | `wallpaper status` | Test hook: per screen, decode size, scale, `image`/`plain`, `Image.status` |
 | `theme status` / `reload` | Tests and manual use: tokens as the shell resolves them; re-read the theme files (normally not needed, the files are watched) |

@@ -16,7 +16,7 @@ Find the doc for your topic here, then read it in full before changing anything 
 - `docs/modules/desktop-tools.md`: Module: desktop tools. Hyprland changes (`hyprland.lua`): `Super+L`, `Print`, `Shift+Print`; `misc.force_default_wallpaper = 0`, `disable_hyprland_logo = true`, `background_color = 0…
 - `docs/modules/dictation.md`: Dictation (Voxtype). Press `Super+Ctrl+X`, speak English, press it again: the words are typed into the focused window
 - `docs/modules/displays.md`: Display widget (bar + panel). Click the monitor/brightness widget in the bar (icon and percentage, left of the volume widget): a popup opens under it
-- `docs/modules/dock.md`: Module: pinned apps (dock) and the window title. Pinned apps are a grid of app tiles at the start of the stage rail, always shown, that start an app or bring its window to the front; a bar widget shows the fo…
+- `docs/modules/dock.md`: Module: pinned apps (dock) and the window title. Pinned apps are a grid of app tiles at the start of the stage rail, always shown, that start an app or bring its window to the front (also when a dragged file…
 - `docs/modules/dotfiles.md`: Module: dotfiles (GNU Stow). All but `quickshell` are linked with `--no-folding`; the full table is in `dotfiles/README.md`
 - `docs/modules/emoji.md`: Emoji picker. `Super+;` (preset `emoji-picker`, `qs ipc call emoji toggle`) opens a search box and a grid of emoji; **Enter or a click types the emoji
 - `docs/modules/failure-modes.md`: Failure modes and edge cases. Audit of 2026-10-18, started after two avoidable problems were found by accident (apps killed with a Quickshell restart; logout killing the compositor first)
@@ -47,7 +47,7 @@ Find the doc for your topic here, then read it in full before changing anything 
 - `docs/modules/skill.md`: The bbkOS skill. An agent skill for working on this machine: it carries the rules that were broken before and points an agent to the right doc
 - `docs/modules/snapshots.md`: Module: snapshots. Why it works: kernels live in `@/boot`, so a root snapshot contains a matching kernel and initramfs
 - `docs/modules/sound.md`: Sound page. Added 2026-10-24
-- `docs/modules/stage.md`: Module: stage mode. A macOS Stage Manager-style mode (added 2026-10-21), **per workspace since 2026-10-23**
+- `docs/modules/stage.md`: Module: stage mode. A macOS Stage Manager-style way of working (added 2026-10-21), **built on groups since 2026-12-22**
 - `docs/modules/startup.md`: Startup apps. Added 2026-10-24
 - `docs/modules/theme.md`: Theme engine. Colours come from the wallpaper; every look setting (radii, gaps, blur, fonts) is one value in one file
 - `docs/modules/toast.md`: Short notices (toasts). Added 2026-10-29. A small card for a state change: the charger plugged or unplugged, the sound output switched, Tailscale (the VPN) connected or disconnected
@@ -65,7 +65,6 @@ Find the doc for your topic here, then read it in full before changing anything 
 - `bbkos-branding`: the ASCII logo of the About window and the screensaver (docs/modules/branding.md)
 - `bbkos-brightness`: Changes the brightness of the monitor under the mouse pointer by 5 %, or 1 % at the dark end (up below 5 %, down at 5 % or below; up1 and down1: always 1 %, th…
 - `bbkos-camera`: webcam picture controls (docs/modules/camera.md)
-- `bbkos-camera-users`: JSON list of the programs that hold a camera device (/dev/video*) open, one entry per program
 - `bbkos-captive-open`: Opens the captive-portal sign-in page
 - `bbkos-check`: health check to run after updates (and any time something feels off)
 - `bbkos-clean`: Reclaims the space AUR builds leave behind, keeping what is worth keeping
@@ -88,7 +87,8 @@ Find the doc for your topic here, then read it in full before changing anything 
 - `bbkos-qml-audit`: Audit a Quickshell config for missing `import qs...` lines and for QML that does not parse
 - `bbkos-record`: screen recording with gpu-screen-recorder (docs/modules/capture.md)
 - `bbkos-screensaver`: the animated logo screensaver (docs/modules/branding.md)
-- `bbkos-screenshot`: Saves a PNG to ~/Pictures/Screenshots and copies it to the clipboard
+- `bbkos-session-lock`: the lock at the start of a session (hyprland.lua), which is the login screen after a boot (docs/modules/session.md, "Autologin and lock")
+- `bbkos-snap`: bbkos-snap [OMASNAP ARGS...]: omasnap, with its earlier preview cards kept out of the new screenshot, and no preview at all when capture.preview is off
 - `bbkos-speedtest`: internet speed for the Wi-Fi popup (docs/modules/panels.md)
 - `bbkos-theme`: settings -> generated theme files (see docs/modules/theme.md)
 - `bbkos-touchpad-reset`: bring the touchpad back when it stops sending touches (no cursor, scrolling or gestures)

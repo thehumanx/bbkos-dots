@@ -138,7 +138,7 @@ SettingsPage {
             Button {
                 visible: page.info.mirror !== null && page.info.mirror.state.startsWith("on")
                 text: "Copy password"
-                onClicked: Quickshell.execDetached(["sh", "-c", "bbkos-mirror password | wl-copy"])
+                onClicked: Quickshell.execDetached(["sh", "-c", "bbkos-mirror password | wl-copy --sensitive"])
             }
             Toggle {
                 enabled: page.info.mirror !== null && page.info.tailscale !== null && page.info.tailscale.state === "Running"

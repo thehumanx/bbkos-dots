@@ -1,12 +1,15 @@
 """bbkos-touchpad-watch: finding the two touchpad nodes, telling mouse mode from touchpad mode in raw events, parsing
-udev output, judging each event by the first touch after it, the report, and the installer. The device loop itself
-needs root and real hardware, so it is not run here."""
+udev output, judging each event by the first touch after it, the report, and the installer. The device loop runs
+on stand-in pipes; the real nodes and the real driver reload need root and the hardware."""
 import importlib.machinery
 import importlib.util
+import multiprocessing
+import os
 import shutil
 import struct
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -122,6 +125,45 @@ class WatchTest(unittest.TestCase):
         self.assertTrue(self.lines[-1].startswith("NOT JUDGED"))
         self.assertFalse(any(l.startswith("OK") for l in self.lines))
 
+    def test_a_fault_is_repaired_at_once_and_only_once(self):
+        self.w.touch(5)
+        self.w.event(10, "HDMI-A-1 connected")
+        self.w.motion(12)
+        self.assertTrue(self.w.repair_due(12))
+        self.w.motion(20)
+        self.assertFalse(self.w.repair_due(20))         # still broken after the repair: do not loop
+
+    def test_no_repair_in_touchpad_mode(self):
+        self.assertFalse(self.w.repair_due(1))
+        self.w.touch(5)
+        self.assertFalse(self.w.repair_due(5))
+
+    def test_a_fault_after_waking_gets_time_to_clear_itself(self):
+        # 2026-11-30, 12-07 and 12-15: touchpad mode came back 4-7 s after the first touch, without a reset
+        self.w.event(100, "woke from sleep")
+        self.w.motion(100)
+        self.assertFalse(self.w.repair_due(107))
+        self.w.touch(107)
+        self.assertFalse(self.w.repair_due(120))
+
+    def test_a_fault_after_waking_that_stays_is_repaired(self):
+        self.w.event(100, "woke from sleep")
+        self.w.event(100, "charger plugged in")
+        self.w.motion(100)
+        self.assertTrue(self.w.repair_due(100 + W.WAKE_GRACE))
+
+    def test_at_most_three_repairs_an_hour(self):
+        def fault(t):
+            self.w.touch(t)
+            self.w.motion(t + 1)
+            return self.w.repair_due(t + 1)
+        self.assertEqual([fault(t) for t in (0, 100, 200, 300)], [True, True, True, False])
+        self.assertTrue(self.lines[-1].startswith("REPAIR skipped"))
+        n = len(self.lines)
+        self.assertFalse(self.w.repair_due(302))
+        self.assertEqual(len(self.lines), n)            # said once per fault, not once per motion
+        self.assertTrue(fault(3700))                    # the first one is over an hour old
+
     def test_report(self):
         log = [f"2026-11-13T18:00:0{i}+05:45 {l}" for i, l in enumerate([
             "OK after: charger plugged in | x", "FAULT after: HDMI-A-1 connected | x",
@@ -141,6 +183,70 @@ class WatchTest(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("needs root", r.stderr)
         self.assertEqual(subprocess.run([str(WATCH), "x"], capture_output=True).returncode, 2)
+
+
+class RepairTest(unittest.TestCase):
+    """repair() with a stand-in command: the real one reloads a kernel driver."""
+
+    def repair(self, script):
+        lines = []
+        W.repair(lines.append, ["sh", "-c", script])
+        return lines
+
+    def test_logs_success(self):
+        self.assertEqual(self.repair("echo touchpad is back"),
+                         ["REPAIR started | reloading the touchpad driver", "REPAIR ok | touchpad is back"])
+
+    def test_logs_failure_with_the_reason(self):
+        self.assertEqual(self.repair("echo the kernel was updated >&2; exit 4")[-1],
+                         "REPAIR failed (exit 4) | the kernel was updated")
+
+    def test_a_missing_command_does_not_stop_the_watch(self):
+        lines = []
+        W.repair(lines.append, ["/nonexistent/helper"])
+        self.assertTrue(lines[-1].startswith("REPAIR failed"))
+
+    def test_the_real_command_runs_only_the_root_owned_helper_outside_the_service(self):
+        # its own unit: the service's sandbox has no writable /run, and stopping the service mid-reload must not
+        # leave the driver unloaded
+        self.assertEqual(W.REPAIR[0], "systemd-run")
+        self.assertIn("--wait", W.REPAIR)
+        self.assertEqual(W.REPAIR[-1], "/usr/local/sbin/bbkos-touchpad-reload")
+
+
+class LoopTest(unittest.TestCase):
+    """The real event loop on two pipes that stand for the touchpad's nodes, with a stand-in reload command."""
+
+    def test_motion_on_the_mouse_node_runs_the_repair_once(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        for n in ("touchpad", "mouse"):
+            os.mkfifo(tmp / n)
+        up = "../.." + str(tmp)                          # run() opens /dev/input/<node>
+        for name in ("LOG", "REPAIR", "find_nodes", "kernel_lines"):
+            self.addCleanup(setattr, W, name, getattr(W, name))
+        W.LOG, W.REPAIR = str(tmp / "log"), ["sh", "-c", f"echo x >> {tmp}/reloads; echo touchpad is back"]
+        W.find_nodes = lambda text: {"touchpad": f"{up}/touchpad", "mouse": f"{up}/mouse"}
+        W.kernel_lines = lambda since: []
+        proc = multiprocessing.get_context("fork").Process(target=W.run)
+        proc.start()
+        self.addCleanup(proc.join)
+        self.addCleanup(proc.kill)
+        with open(tmp / "touchpad", "wb", buffering=0) as pad, open(tmp / "mouse", "wb", buffering=0) as mouse:
+            def log_has(text):
+                end = time.monotonic() + 5
+                while time.monotonic() < end:
+                    if (tmp / "log").exists() and text in (tmp / "log").read_text():
+                        return True
+                    time.sleep(0.02)
+                return False
+            mouse.write(ev(W.EV_REL, W.REL_X, 3))
+            self.assertTrue(log_has("REPAIR ok | touchpad is back"))
+            mouse.write(ev(W.EV_REL, W.REL_X, 3))
+            time.sleep(0.2)
+            pad.write(ev(W.EV_ABS, 0x35, 500))
+            self.assertTrue(log_has("RECOVERED"))
+        self.assertEqual((tmp / "reloads").read_text(), "x\n")
 
 
 class InstallTest(unittest.TestCase):

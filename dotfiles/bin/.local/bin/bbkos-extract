@@ -7,6 +7,11 @@ for f in "$@"; do
   name=${name%.*}; name=${name%.tar}          # a.tar.gz -> a
   dest="$dir/$name"; n=2
   while [ -e "$dest" ]; do dest="$dir/$name ($n)"; n=$((n + 1)); done
-  mkdir -p -- "$dest" && bsdtar -xf "$f" -C "$dest" \
-    || { rm -rf -- "$dest"; notify-send -u critical "Extract failed" "$f"; }
+  mkdir -p -- "$dest" && bsdtar -xf "$f" -C "$dest" && continue
+  # A damaged archive: keep what came out (the folder is new, so all of it is from this archive) and say so.
+  if [ -n "$(find "$dest" -type f -size +0 -print -quit 2>/dev/null)" ]; then
+    notify-send -u critical "Extracted with errors" "Some files may be missing or damaged: $dest"
+  else
+    rm -rf -- "$dest"; notify-send -u critical "Extract failed" "$f"
+  fi
 done

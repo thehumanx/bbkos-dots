@@ -204,7 +204,7 @@ def _status(args, env, dp, sd):
         mirror = m.get("mirrorOf")
         out.append({"name": m["name"], "description": m.get("description", ""), "key": k,
                     "width": m["width"], "height": m["height"], "scale": m["scale"], "x": m.get("x", 0),
-                    "y": m.get("y", 0), "disabled": bool(m.get("disabled")),
+                    "y": m.get("y", 0), "transform": m.get("transform", 0), "disabled": bool(m.get("disabled")),
                     "mirrorOf": None if mirror in (None, "", "none") else mirror,
                     "brightness": BR.kind(m["name"], D.is_internal(m), env),
                     "mode": mode_str(m), "modes": modes_of(m), "scaleOptions": D.scale_options(w, h)})

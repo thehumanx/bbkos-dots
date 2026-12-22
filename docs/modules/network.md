@@ -16,7 +16,7 @@ do not have. Reference: the Network pages of GNOME, COSMIC and DankMaterialShell
   root needed); without them the switch is greyed and the row shows that command, and an "access denied" from tailscale is replaced
   by it. Cost: tailscaled itself stays running (it measured 0 wakeups/s idle on 2026-10-25); off only drops the tunnel and its
   keepalives. The phone mirror needs Tailscale running, so its switch is greyed while Tailscale is off.
-- **Phone mirror:** the `bbkos-mirror` on and off switch (needs Tailscale running), the address, the client count, and Copy password
+- **Phone mirror:** the `bbkos-mirror` on and off switch (needs Tailscale running), the address, the client count, and Copy password (`wl-copy --sensitive`, so it stays out of the clipboard history)
   (`bbkos-mirror password | wl-copy`; the password is never shown on screen). See `remote-screen.md`.
 
 Verified (2026-10-24): 6 tests in `tests/theme/test_about_network.py` with a fake nmcli, tailscale and bbkos-mirror (the escaped

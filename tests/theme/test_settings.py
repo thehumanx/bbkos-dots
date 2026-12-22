@@ -55,10 +55,9 @@ class SettingsTest(unittest.TestCase):
             self.assertEqual(s["capture"]["directory"], "~/Pictures/Screenshots", repr(bad))
             self.assertTrue(w, repr(bad))
 
-    def test_stage_defaults_are_off_with_a_left_rail(self):
+    def test_stage_defaults_have_a_left_rail(self):
         st = S.DEFAULTS["stage"]
-        self.assertEqual((st["enabled"], st["railPosition"], st["railWidth"], st["reserveSpace"]),
-                         (False, "left", 150, True))
+        self.assertEqual((st["railPosition"], st["railWidth"], st["reserveSpace"]), ("left", 150, True))
         self.assertEqual(set(st), {k.split(".")[1] for k in S.RANGES if k.startswith("stage.")})
 
     def test_stage_values_are_clamped_and_enums_checked(self):
@@ -134,9 +133,19 @@ class SettingsTest(unittest.TestCase):
         self.assertNotIn("overview", S.SWIPE_ACTIONS)
         self.assertNotIn("overview", S.BAR_WIDGETS)
 
-    def test_stage_set_value_toggles_the_mode(self):
-        out = S.set_value(S.DEFAULTS, "stage.enabled", "on")
-        self.assertTrue(out["stage"]["enabled"])
+    def test_stage_switch_keys_are_retired_quietly(self):
+        # Stage groups (2026-12-22) removed the stage/tiled switch and the still refresh: an older settings.json that still
+        # has the keys loads without a warning, and they are not in the result.
+        raw = {"version": S.DEFAULTS["version"], "stage": {"enabled": True, "refreshSeconds": 0, "railWidth": 100}}
+        out, warns = S.validate(raw)
+        self.assertEqual(warns, [])
+        self.assertNotIn("enabled", out["stage"])
+        self.assertNotIn("refreshSeconds", out["stage"])
+        self.assertEqual(out["stage"]["railWidth"], 100)
+        for key in ("stage.enabled", "stage.refreshSeconds"):
+            self.assertNotIn(key, S.RANGES)
+            with self.assertRaises(ValueError):
+                S.set_value(S.DEFAULTS, key, "1")
 
     def test_touchpad_has_no_three_finger_left_right(self):
         self.assertNotIn("touchpad.swipe3Left", S.RANGES)

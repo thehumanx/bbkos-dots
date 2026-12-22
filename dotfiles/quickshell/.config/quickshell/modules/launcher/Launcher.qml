@@ -125,7 +125,8 @@ Scope {
             if (e.noDisplay) continue
             const web = e.id.startsWith("bbkos-webapp-")
             out.push({ id: "app:" + e.id, title: e.name, subtitle: web ? "Web app" : (e.genericName || ""),
-                       keywords: e.keywords.concat([e.genericName].filter(x => x)),          // not the comment: long descriptions match anything kind: web ? "webapp" : "app",
+                       keywords: e.keywords.concat([e.genericName].filter(x => x)),          // not the comment: long descriptions match anything
+                       kind: web ? "webapp" : "app",
                        tag: web ? "Web app" : "App", icon: e.icon.startsWith("/") ? "file://" + e.icon            // an absolute icon file (web apps)
                                                      : Quickshell.iconPath(e.icon, "application-x-executable"), entry: e })
         }
@@ -180,7 +181,6 @@ Scope {
         else if (r.panel) PanelState.toggle(r.panel, "")
         else if (r.settings !== undefined) { SettingsStore.openPage(r.settings); SettingsStore.reveal = r.reveal ?? "" }
         else if (r.profile !== undefined) Power.setProfile(r.profile)
-        else if (r.stage) StageState.toggle(Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.name : "")
         else if (r.awake) Awake.set(!Awake.on)
         else if (r.mode) SettingsStore.set("colors.mode", r.mode)
         else if (r.copy !== undefined) Quickshell.execDetached(["wl-copy", "--", r.copy])

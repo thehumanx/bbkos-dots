@@ -1295,26 +1295,6 @@
       "enabled": true
     },
     {
-      "id": "stage-workspace",
-      "keys": {
-        "mods": [
-          "SUPER",
-          "ALT"
-        ],
-        "key": "S"
-      },
-      "action": {
-        "type": "preset",
-        "id": "stage-workspace"
-      },
-      "flags": {
-        "locked": false,
-        "repeating": false,
-        "mouse": false
-      },
-      "enabled": true
-    },
-    {
       "id": "ocr-text",
       "keys": {
         "mods": [

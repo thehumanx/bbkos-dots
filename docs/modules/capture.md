@@ -25,17 +25,20 @@ screenshot (`xwayland:force_zero_scaling` was false then; it is true since 2026-
   `sudo pacman -S --needed cmake ninja layer-shell-qt tesseract-data-eng`. Not the v1.21.0 tag: it predates the `autosave` option.
   Its own smoke test (`make smoke`) stops with exit 130 at a UI-font check on this machine (after passing the capture, editor and
   OCR checks before it); the editor was looked at on screen and its fonts are fine. Qt6, tesseract; nothing stays running.
-- **Key** (Keyboard › Shortcuts; preset `screenshot-region` in `keybind_actions.py`): `Super+Shift+S` = `omasnap` (smart selector: drag
+- **Key** (Keyboard › Shortcuts; preset `screenshot-region` in `keybind_actions.py`): `Super+Shift+S` = `bbkos-snap`, which runs `omasnap` ("Earlier previews" below; smart selector: drag
   a region, click a window, click empty space for the monitor). The key toggles: a second press closes the overlay. There are no
   Print-key binds (removed 2026-10-21 at the owner's request; the laptop's Print key sends Super+Shift+S anyway). A window or the
   whole screen is chosen by clicking in the selector; `omasnap --capture-window` and `--capture-fullscreen` still work from a terminal.
 - **After a capture:** the image is copied, saved (when autosave is on) and a floating preview appears for 10 s with Edit, Copy,
   Pin and drag-to-another-app. A notification with a thumbnail also appears; **clicking it opens the editor** (see below).
+  With `capture.preview` off (Settings, Screenshots, "Show preview"; the owner's choice since 2026-12-18) there is no preview:
+  see "Earlier previews" below.
 - **OCR:** in the editor `O` copies all text in the image, or use the toolbar's drag-region OCR. Tesseract with `tesseract-data-eng`
   (installed 2026-10-21; before that only Afrikaans and orientation data were present). Other languages: install the data and set
   `OMASNAP_OCR_LANGS` (not wired to a setting). A comparison on two screenshots of the settings window: Tesseract 85-91%
   of the visible words (96% / 91% on a 2x upscale), RapidOCR 98% / 100% but 2-3x slower and a 382 MB venv. Tesseract chosen.
 - **Settings** (`capture.*`): `autosave` (default true; false = copied only, still saveable from the preview or editor),
+  `preview` (default true; read by `bbkos-snap` at each key press, not written to the omasnap config),
   `directory` (`~/Pictures/Screenshots`; `~/...` or absolute), `editorMode` (`overlay` or `window`). `bbkos-theme apply` writes
   them into `~/.config/omasnap/omasnap.conf` (INI, generated, only when `settings.json` is the real
   `~/.config/bbkos/settings.json`; `BBKOS_OMASNAP_CONF` overrides the path). omasnap reads it when it starts.
@@ -47,7 +50,36 @@ screenshot (`xwayland:force_zero_scaling` was false then; it is true since 2026-
   configured folder; the editor opens on a file; the generated config follows `bbkos-theme set capture.*`.
   **Not verified:** dragging a region or clicking a window in the selector, real key presses, OCR output (no way to click),
   the clipboard image pasted into another app, a second monitor, a scaled (1.25 or 1.5) display.
-- `bbkos-screenshot {region|full}` (grim + slurp) still exists and works; nothing binds it any more.
+- The older `bbkos-screenshot` (grim + slurp) was removed on 2026-12-22: nothing used it.
+
+### Earlier previews (2026-12-18)
+
+Owner: the small preview of the last screenshot, bottom right, showed up in the next screenshot. omasnap's previews are
+ordinary windows (title `omasnap-pin PID`, one process each) and its README says they stay in later captures. omasnap grabs the
+screen before its selector appears, so the key runs `dotfiles/bin/.local/bin/bbkos-snap`: it sets Hyprland's window
+property `opacity` to 0 on every preview card (`hl.dsp.window.set_prop`, one `hyprctl eval`), starts omasnap, and sets it
+back to 1 once the selector layer (`namespace omasnap`) is on screen, omasnap exits, or 3 s pass. Kept (pinned) previews
+are hidden the same way and come back too. With no previews, or with the selector already open (the key toggles it shut),
+it is plain `omasnap`. Not used: `no_screen_share` (blacks the window out instead of leaving it out), closing the previews
+(would also close kept ones; omasnap does not show which are kept). A window's opacity is 1 here unless a rule sets it, so
+1 is what is put back.
+
+**No preview (`capture.preview`, 2026-12-18).** The owner then said the preview card itself should not show ("the preview
+still shows up at the bottom right after taking the screenshot"): the first request was misread. omasnap has no setting
+for it, but its quick output (`--copy`, `--save`, both) skips the preview and the pre-output editor. With `capture.preview`
+false and no arguments, `bbkos-snap` runs `omasnap --copy --save`, or `omasnap --copy` with `capture.autosave` off
+(defaults read with `jq` from `settings.json`, as in `settings.py`). Quick output still uses the smart selector and the key
+still toggles the overlay shut (omasnap README, "One instance"). What is lost: the card's Edit, Pin and drag-to-app. The
+notification: "Screenshot saved and copied" with a thumbnail and click-to-edit when it saves; with autosave off only
+"Screenshot copied to clipboard", no picture and no click action (`captureNotificationArguments` adds them only for a
+saved file). Toggle "Show preview" on Settings › Screenshots (`PageCapture.qml`).
+Verified (2026-12-18): `bbkos-theme set capture.preview false` wrote it; the wrapper's argument choice gives `--copy` with
+the owner's settings (autosave off); `tests/theme` 677 OK; `bbkos-qml-audit` clean; Quickshell restarted. **Not verified:** a
+real key press without a preview, the new row on screen (`grim`), the notification text.
+Verified (2026-12-18): `set_prop` `opacity` on a Thunar window read back by `hyprctl getprop` (0.99, then 1 again; `unset`
+is refused: "stof"), `hyprctl layers -j` gives the namespaces the script looks for, the generated binds have
+`exec_cmd("bbkos-snap")`, `configerrors` empty, `tests/keybinds` OK. **Not verified** (the owner tests it): a real
+screenshot with a preview on screen, that opacity 0 leaves no blur behind the card in the capture, the 3 s fallback.
 
 ### Notification clicks
 

@@ -481,15 +481,15 @@ class WindowsRenderTest(unittest.TestCase):
 
 
 class StageRenderTest(unittest.TestCase):
-    def test_stage_mode_switches_the_layout_to_monocle(self):
+    def test_layout_is_always_dwindle(self):
+        # Stage groups (docs/specs/2026-12-22-stage-groups-design.md): each group is its own workspace, tiled normally;
+        # monocle is gone whatever an older settings file still says.
         s = make_settings()
-        t = render.tokens(make_palette("dark"), s)
-        off = render.render_hypr_lua(t, s)
-        s["stage"]["enabled"] = True
-        on = render.render_hypr_lua(render.tokens(make_palette("dark"), s), s)
-        self.assertIn('layout = "dwindle",', off)
-        self.assertNotIn("monocle", off)
-        self.assertIn('layout = "monocle",', on)
+        for enabled in (False, True):
+            s["stage"]["enabled"] = enabled
+            out = render.render_hypr_lua(render.tokens(make_palette("dark"), s), s)
+            self.assertIn('layout = "dwindle",', out)
+            self.assertNotIn("monocle", out)
 
 
 class HyprlockRenderTest(unittest.TestCase):

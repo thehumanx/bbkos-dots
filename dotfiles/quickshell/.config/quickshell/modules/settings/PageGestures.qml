@@ -5,7 +5,7 @@ import qs.components
 import qs.services
 
 // Gestures tab (Mouse and touchpad): the workspace swipe and what each multi-finger swipe does. Keys mirror settings.py
-// (touchpad.wsSwipe*, touchpad.swipe*). The three-finger left and right swipes are the built-in workspace swipe and cannot
+// (touchpad.wsSwipe*, touchpad.swipe*). touchpad.wsSwipeTouch adds the touchscreen edge swipe (Hyprland workspace_swipe_touch). The three-finger left and right swipes are the built-in workspace swipe and cannot
 // be remapped, so the list offers up and down for three fingers and all four for four. Each swipe is a compact choice: the
 // current action, and the six actions only while it is open.
 SettingsPage {
@@ -29,9 +29,10 @@ SettingsPage {
 
     SettingsSection {
         title: "Workspace swipe"
-        description: "Three fingers left and right."
+        description: "Three fingers left and right on the touchpad, or one finger from the screen edge."
         SettingSlider { label: "Swipe distance"; key: "touchpad.wsSwipeDistance"; from: 50; to: 2000; step: 10; suffix: " px" }
         SettingSlider { label: "Cancel point"; key: "touchpad.wsSwipeCancelRatio"; from: 0.0; to: 1.0; step: 0.05; percent: true }
+        SettingToggle { label: "Touchscreen edge swipe"; hint: "Drag one finger in from the left or right edge"; key: "touchpad.wsSwipeTouch" }
         SettingToggle { label: "Invert swipe"; key: "touchpad.wsSwipeInvert" }
         SettingToggle { label: "Lock swipe direction"; key: "touchpad.wsSwipeDirectionLock" }
         SettingToggle { label: "New workspace at the end"; key: "touchpad.wsSwipeCreateNew" }

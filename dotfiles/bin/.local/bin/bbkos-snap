@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# bbkos-snap [OMASNAP ARGS...]: omasnap, with its earlier preview cards kept out of the new screenshot, and no preview
+# at all when capture.preview is off.
+# omasnap's previews (bottom right, windows titled "omasnap-pin PID") are ordinary windows, so they show up in the next
+# capture (its README says so). omasnap grabs the screen before its selector appears; so the cards are made invisible
+# (Hyprland window property `opacity` 0), omasnap starts, and they come back (opacity 1) once its selector layer is on screen,
+# when it exits, or after 3 s, whichever is first. With the selector already open this is plain omasnap, which closes it
+# (the key toggles). docs/modules/capture.md "Earlier previews".
+set -u
+
+# capture.preview off (docs/modules/capture.md): omasnap's quick output skips the preview. A plain key press only (no
+# arguments): --copy, plus --save when capture.autosave is on (defaults as in settings.py: both true).
+if [ $# -eq 0 ]; then
+    conf="${XDG_CONFIG_HOME:-$HOME/.config}/bbkos/settings.json"
+    preview=$(jq -r 'if .capture.preview == false then "false" else "true" end' "$conf" 2>/dev/null || echo true)
+    if [ "$preview" = false ]; then
+        set -- --copy
+        autosave=$(jq -r 'if .capture.autosave == false then "false" else "true" end' "$conf" 2>/dev/null || echo true)
+        [ "$autosave" = false ] || set -- --copy --save
+    fi
+fi
+
+overlay_open() { hyprctl layers -j 2>/dev/null | jq -e '[.. | objects | select(.namespace? == "omasnap")] | length > 0' >/dev/null; }
+
+mapfile -t pins < <(hyprctl clients -j 2>/dev/null | jq -r '.[] | select(.title | startswith("omasnap-pin")) | .address' \
+    | grep -E '^0x[0-9a-fA-F]+$')
+
+if [ ${#pins[@]} -eq 0 ] || overlay_open; then
+    exec omasnap "$@"
+fi
+
+set_opacity() {
+    local lua="" a
+    for a in "${pins[@]}"; do
+        lua+="hl.dispatch(hl.dsp.window.set_prop({ window = 'address:$a', prop = 'opacity', value = '$1' })); "
+    done
+    hyprctl eval "$lua" >/dev/null 2>&1
+}
+
+set_opacity 0
+trap 'set_opacity 1' EXIT
+
+omasnap "$@" &
+pid=$!
+for _ in $(seq 60); do                     # 60 x 50 ms = 3 s
+    overlay_open && break
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 0.05
+done
+# The EXIT trap shows the cards again. omasnap keeps running (selector, then its own new preview) on its own.

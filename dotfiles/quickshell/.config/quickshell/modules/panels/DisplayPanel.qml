@@ -129,7 +129,7 @@ ColumnLayout {
 
     SettingRow {
         label: "Awake mode"
-        hint: "Never suspends when idle. The screen still dims and locks; closing the lid still suspends."
+        hint: "When idle, the screen stays on and never locks or suspends. Closing the lid still suspends and locks."
         labelWidth: 236
         Layout.bottomMargin: -12                                // the card margin already gives the room below
         Item { Layout.fillWidth: true }

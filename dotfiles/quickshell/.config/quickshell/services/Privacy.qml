@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Pipewire
+import qs.components
 
 // What is using the microphone, the camera or the screen right now, for the bar's privacy indicator (modules/bar/PrivacyWidget.qml).
 // Read from PipeWire's streams, the same way the audio popup reads devices: an app with an open input stream is listening, a
@@ -11,7 +12,7 @@ import Quickshell.Services.Pipewire
 // is the Privacy page (privacy.mic, camera, screen).
 // Most apps (Vivaldi and the web apps made from it, Electron, video-call clients) open /dev/video* themselves and never make a
 // PipeWire camera stream, so the camera is also read from the device: inotifywait reports each open and close (no polling), and
-// bbkos-camera-users then lists the programs that hold a camera node open.
+// `bbkos-camera users` then lists the programs that hold a camera node open.
 Singleton {
     id: root
 
@@ -32,15 +33,15 @@ Singleton {
     readonly property bool screen: cfg.screen !== false && screens.length > 0
     readonly property bool any: mic || camera || screen
 
-    Process {
-        running: true
+    Listener {
+        onStarted: scanDebounce.restart()
         command: ["sh", "-c", "exec inotifywait -m -q -e open,close /dev/video* 2>/dev/null"]
         stdout: SplitParser { onRead: line => scanDebounce.restart() }
     }
     Timer { id: scanDebounce; interval: 150; onTriggered: if (!scan.running) scan.running = true }
     Process {
         id: scan
-        command: ["bbkos-camera-users"]
+        command: ["bbkos-camera", "users"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try { root.deviceCameras = JSON.parse(text) } catch (e) { root.deviceCameras = [] }

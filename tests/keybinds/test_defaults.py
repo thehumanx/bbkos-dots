@@ -59,5 +59,12 @@ class DefaultsTest(unittest.TestCase):
                 self.assertIn(b["action"]["id"], A.ACTIONS)
 
 
+    def test_stage_switch_bind_is_gone(self):
+        # Stage groups (2026-12-22): there is no stage/tiled switch any more, so no preset and no default bind for it.
+        from bbkos_theme import keybind_actions as A
+        self.assertNotIn("stage-workspace", [a["id"] for a in A.CATALOGUE])
+        self.assertNotIn("stage-workspace", [b["id"] for b in self.binds])
+
+
 if __name__ == "__main__":
     unittest.main()

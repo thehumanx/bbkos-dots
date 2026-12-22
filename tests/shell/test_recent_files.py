@@ -78,8 +78,8 @@ class RecentFilesTest(unittest.TestCase):
             self.assertTrue(wait_for(lambda: self._names(shell) == ["é shot.png"]), self._names(shell))
 
     def test_stack_tile_on_every_edge(self):
-        """The tile sits one gap before the stage switch, inside the rail's body, after the pinned apps, on every edge, full
-        length and hugging."""
+        """The tile sits at the far end of the rail's body (one padding in; the stage switch that stood there was removed
+        2026-12-22), after the pinned apps, on every edge, full length and hugging."""
         settings = {"stage": {"recentFiles": True, "dock": True, "dockApps": ["kitty"]}}
         with TestShell(settings=settings) as shell:
             time.sleep(3)
@@ -91,7 +91,7 @@ class RecentFilesTest(unittest.TestCase):
                     shell.set("stage.railPosition", edge)
                     time.sleep(3)
                     st = json.loads(shell.ipc("stage", "status"))["screens"][0]
-                    body, stack, sw = st["body"], st["stackRect"], st["switchRect"]
+                    body, stack = st["body"], st["stackRect"]
                     where = f"{edge} hug={hug}: {st}"
                     self.assertTrue(stack["visible"], where)
                     self.assertGreaterEqual(stack["x"], 0, where)
@@ -101,7 +101,7 @@ class RecentFilesTest(unittest.TestCase):
                     side = edge in ("left", "right")
                     a, length, dock = ("y", "height", st["dockSize"]["height"]) if side else ("x", "width", st["dockSize"]["width"])
                     gap = st["gap"]
-                    self.assertAlmostEqual(stack[a] + stack[length] + gap, sw[a], delta=0.5, msg=where)
+                    self.assertAlmostEqual(stack[a] + stack[length] + st["padding"], body[length], delta=0.5, msg=where)
                     self.assertGreaterEqual(stack[a] + 0.5, st["padding"] + dock + gap, where)
 
     def test_fan_opens_with_the_items(self):
@@ -140,8 +140,8 @@ class RecentFilesTest(unittest.TestCase):
             self.assertTrue(wait_for(lambda: self._names(shell)[:1] == ["new.png"], 3), self._names(shell))
 
     def test_tile_is_a_small_labelled_card(self):
-        """Owner (2026-12-05): not the newest file's picture all the time, a minimal card that says "Recent files", one tile long
-        like the stage switch."""
+        """Owner (2026-12-05): not the newest file's picture all the time, a minimal card that says "Recent files": one tile long
+        on a side rail, two tiles and a gap on a top or bottom one (the size of the stage switch it sat next to until 2026-12-22)."""
         with TestShell(settings={"stage": {"recentFiles": True, "dock": True}}) as shell:
             touch(shell.home / "Downloads/a.png", time.time())
             self.assertTrue(wait_for(lambda: self._names(shell) == ["a.png"]))
@@ -149,8 +149,9 @@ class RecentFilesTest(unittest.TestCase):
                 shell.set("stage.railPosition", edge)
                 time.sleep(3)
                 st = json.loads(shell.ipc("stage", "status"))["screens"][0]
-                stack, sw = st["stackRect"], st["switchRect"]
-                self.assertEqual((stack["width"], stack["height"]), (sw["width"], sw["height"]), f"{edge}: {st}")
+                stack, tile, gap = st["stackRect"], st["tile"], st["gap"]
+                along = stack["height"] if edge == "left" else stack["width"]
+                self.assertAlmostEqual(along, tile if edge == "left" else 2 * tile + gap, delta=0.5, msg=f"{edge}: {st}")
                 self.assertEqual(st["stackLabel"], "Recent files")
                 self.assertFalse(st["stackPreview"], "the tile shows no picture")
 

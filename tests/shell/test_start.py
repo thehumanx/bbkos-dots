@@ -36,7 +36,7 @@ class StartTest(unittest.TestCase):
         shell = TestShell().start()
         self.addCleanup(shell.stop)
         time.sleep(5)
-        names = {c.split()[0] for c in shell.calls() if c.strip()}
+        names = {c if c in harness.ALLOWED_AT_START else c.split()[0] for c in shell.calls() if c.strip()}
         self.assertTrue(names <= harness.ALLOWED_AT_START, f"unexpected at start: {sorted(names - harness.ALLOWED_AT_START)}")
 
     def test_nothing_left_after_stop(self):

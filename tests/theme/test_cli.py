@@ -430,6 +430,10 @@ class CliTest(unittest.TestCase):
         self.assertIn("rounding = 10,", (c.state / "hypr-theme.lua").read_text())
         self.assertEqual(snapshot(c.share), {"previous.png": a.read_bytes()})
 
+    def test_every_settings_section_can_be_reset(self):
+        from bbkos_theme import cli, settings
+        self.assertEqual({k for k in settings.DEFAULTS if k != "version"} - set(cli.SECTIONS), set())
+
     def test_reset_takes_keys_and_several_targets_in_one_apply(self):
         c = Cli(self)
         self.ok(c.run("set", "shell.gap", "20"))

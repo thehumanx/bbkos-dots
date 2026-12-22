@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../components/Backlight.js" as Backlight
 
 // Display state and control. `bbkos-display` is the only writer of displays.json and the monitor rules; this service
 // runs it (and brightnessctl) one process at a time, in request order, and reads the result back with `status`.
@@ -12,8 +13,9 @@ import Quickshell.Io
 //   singleton, not to the panel, so closing the panel does not cancel the safety revert.
 // - brightness: per monitor (name -> 0-100). `bbkos-display brightness NAME [PERCENT]` does the work: the laptop
 //   panel through brightnessctl (percent 1 = the lowest step, evenly spaced in perceived brightness, see brightness.py), an external monitor through DDC/CI
-//   (ddcutil). Its own queue, so a slow DDC call never blocks scale or layout changes. setBrightness() queues at once (the newest waiting change wins, so a drag is throttled to one write at a time);
-//   stepBrightness() on the laptop panel runs bbkos-brightness (which also shows the OSD).
+//   (ddcutil). Its own queue, so a slow DDC call never blocks scale or layout changes. setBrightness() queues at once (the newest waiting change wins, so a drag is throttled to one write at a time).
+//   The laptop panel is read and written with brightnessctl directly (Backlight.js holds the percent scale): about
+//   10 ms a write against 90 ms for the Python tool (2026-12-19); the tool is used until the panel's maximum is known.
 // - status: "applying" while anything is queued or running, "idle", or "error: <first stderr line>" after a failed run
 //   (kept until the next successful run; the queue carries on).
 // - Watchdog: a run still going after watchdogMs (30 s) is stopped (SIGTERM, SIGKILL 5 s later) and ends as an error.
@@ -47,6 +49,8 @@ Singleton {
     property int _runs: 0
     property var _bQueue: []             // [{ name, kind: "get"|"set", args }]
     property var _bJob: null
+    property var _blRaw: ({})            // laptop panel name -> last raw value read or written
+    property var _blMax: ({})            // laptop panel name -> raw maximum (from brightnessctl -m)
     property bool _bExited: false
     property bool _bTimedOut: false
 
@@ -78,7 +82,7 @@ Singleton {
     function refreshBrightness(name: string): void {
         const n = name === "" ? internalName() : name
         if (n === "" || kindOf(n) === null) return
-        bEnqueue({ name: n, kind: "get", args: [tool, "brightness", n] })
+        bEnqueue({ name: n, kind: "get", args: kindOf(n) === "backlight" ? ["brightnessctl", "-m"] : [tool, "brightness", n] })
     }
 
     function refreshAllBrightness(): void { for (const m of monitors) refreshBrightness(m.name) }
@@ -86,6 +90,11 @@ Singleton {
     function setBrightness(name: string, percent: real): void {
         if (!isFinite(percent) || kindOf(name) === null) return
         const p = Math.max(0, Math.min(100, Math.round(percent)))
+        const mx = _blMax[name]
+        if (kindOf(name) === "backlight" && mx) {
+            setBacklightRaw(name, Backlight.toRaw(p, mx), p)
+            return
+        }
         const b = Object.assign({}, brightness); b[name] = p; brightness = b
         // Straight into the queue: the first change runs at once, and while one runs the newest waiting one replaces the
         // others (bEnqueue), so a drag is throttled to one write at a time (about 5 a second over DDC) without a timer.
@@ -99,6 +108,7 @@ Singleton {
         const n = name === "" ? internalName() : name
         const kind = kindOf(n)
         if (kind === "backlight") {
+            if (keyBrightness(n, delta > 0 ? "up" : "down") === "ok") return
             if (_queue.filter(j => j.kind === "brightness-step").length >= 2) return    // a fast wheel must not pile up runs
             enqueue("brightness-step", [brightnessTool, delta > 0 ? "up" : "down"], () => refreshBrightness(n))
         } else if (kind === "ddc") {
@@ -107,19 +117,50 @@ Singleton {
         }
     }
 
-    // A brightness key on an external monitor (bbkos-brightness, key = up|down|up1|down1): steps the value the shell
-    // already knows through the slider's queue, so a held key (25 repeats a second) is coalesced into one write at a
-    // time with no read. Until 2026-11-01 each press ran its own read, read, write: a 0.4 s hold kept changing the
-    // monitor for 3.4 s after release. Same step sizes as key_delta in brightness.py. Returns "" when the value is not
-    // known yet or the last DDC job failed: the script then runs the command line, which reads and reports errors.
+    // A brightness key (bbkos-brightness, key = up|down|up1|down1): steps the value the shell already knows through the
+    // slider's queue, so a held key (25 repeats a second) is coalesced into one write at a time with no read. Until
+    // 2026-11-01 each press on an external monitor ran its own read, read, write: a 0.4 s hold kept changing the monitor
+    // for 3.4 s after release; until 2026-12-19 the laptop panel took about 330 ms a press. Same step sizes as key_delta
+    // and step in brightness.py. Returns "" when the value is not known yet or the last job failed: the script then runs
+    // the command line, which reads and reports errors.
     function keyBrightness(name: string, key: string): string {
+        if (brightnessError[name] !== undefined) return ""
+        if (kindOf(name) === "backlight") {
+            const raw = _blRaw[name], mx = _blMax[name]
+            if (!mx || raw === undefined) return ""
+            const pct = Backlight.toPercent(raw, mx)
+            const d = key === "up1" ? 1 : key === "down1" ? -1
+                    : key === "up" ? (pct < 5 ? 1 : 5) : key === "down" ? (pct <= 5 ? -1 : -5) : 0
+            if (d === 0) return ""
+            const target = Backlight.stepRaw(raw, mx, d)
+            setBacklightRaw(name, target, Backlight.toPercent(target, mx))
+            return "ok"
+        }
         const cur = brightnessOf(name)
-        if (kindOf(name) !== "ddc" || cur < 0 || brightnessError[name] !== undefined) return ""
+        if (kindOf(name) !== "ddc" || cur < 0) return ""
         const d = key === "up1" ? 1 : key === "down1" ? -1
                 : key === "up" ? (cur < 5 ? 1 : 5) : key === "down" ? (cur <= 5 ? -1 : -5) : 0
         if (d === 0) return ""
         setBrightness(name, cur + d)
         return "ok"
+    }
+
+    // The monitor whose logical rectangle holds the point (hyprctl cursorpos), as monitor_at_cursor in display_cli.py;
+    // "" when none does (the script then asks the Python tool, which also falls back to the focused monitor).
+    function keyBrightnessAt(x: real, y: real, key: string): string {
+        for (const m of monitors) {
+            let w = m.width / m.scale, h = m.height / m.scale
+            if ((m.transform ?? 0) % 2) [w, h] = [h, w]
+            if (m.x <= x && x < m.x + w && m.y <= y && y < m.y + h) return keyBrightness(m.name, key)
+        }
+        return ""
+    }
+
+    function setBacklightRaw(name, raw, percent) {
+        const r = Object.assign({}, _blRaw); r[name] = raw; _blRaw = r
+        const b = Object.assign({}, brightness); b[name] = percent; brightness = b
+        bEnqueue({ name: name, kind: "set", args: ["brightnessctl", "-q", "set", String(raw)] })
+        brightnessSet(name, percent)
     }
 
     function bEnqueue(job) {
@@ -146,14 +187,24 @@ Singleton {
         const errs = Object.assign({}, brightnessError)
         if (error === "") {
             delete errs[job.name]
-            try {
-                const r = JSON.parse(text)
-                // a re-read must not undo a change that is still waiting to be written
-                const pendingSet = _bQueue.some(j => j.name === job.name && j.kind === "set")
-                if (job.kind === "get" && !pendingSet && isFinite(r.percent)) {
-                    const b = Object.assign({}, brightness); b[job.name] = r.percent; brightness = b
+            // a re-read must not undo a change that is still waiting to be written
+            const pendingSet = _bQueue.some(j => j.name === job.name && j.kind === "set")
+            if (job.kind === "get" && !pendingSet) {
+                let percent = NaN
+                if (job.args[0] === "brightnessctl") {     // device,class,raw,percent,max
+                    const f = text.trim().split(","), raw = parseInt(f[2]), mx = parseInt(f[4])
+                    if (raw >= 0 && mx > 0) {
+                        const r = Object.assign({}, _blRaw); r[job.name] = raw; _blRaw = r
+                        const m = Object.assign({}, _blMax); m[job.name] = mx; _blMax = m
+                        percent = Backlight.toPercent(raw, mx)
+                    }
+                } else {
+                    try { percent = JSON.parse(text).percent } catch (e) {}
                 }
-            } catch (e) { console.warn("Displays: unreadable brightness output for " + job.name) }
+                if (isFinite(percent)) {
+                    const b = Object.assign({}, brightness); b[job.name] = percent; brightness = b
+                } else console.warn("Displays: unreadable brightness output for " + job.name)
+            }
         } else {
             errs[job.name] = error
             console.warn("Displays: brightness " + job.name + ": " + error)

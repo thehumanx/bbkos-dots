@@ -58,6 +58,7 @@ function windowsOf(workspace, frame) {
         var address = normalizeAddress(ipc.address)
         if (!rect || address === "") continue
         var focus = Number(ipc.focusHistoryID)
+        var opened = parseInt(String(ipc.stableId || "0"), 16)     // counts up as windows open, never changes
         out.push({
             address: address,
             addressIpc: address,
@@ -65,6 +66,7 @@ function windowsOf(workspace, frame) {
             title: String(top.title || ipc.title || ""),
             floating: ipc.floating === true,
             focus: isFinite(focus) ? focus : 1e6,
+            opened: isFinite(opened) ? opened : 0,
             workspaceId: ipc.workspace ? Number(ipc.workspace.id) : Number(workspace.id),
             rect: rect,
             toplevel: top

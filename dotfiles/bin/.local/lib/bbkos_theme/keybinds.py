@@ -273,28 +273,14 @@ def _render_dispatch(name, args):
     return "hl.dsp.%s(%s)" % (name, body)
 
 
-# In stage mode (monocle) the windows of a workspace are stacked, so a directional focus has nowhere to go; the same
-# keys cycle through them instead. Decided when the key is pressed, from the active workspace's own layout (stage mode
-# is per workspace since 2026-10-23), so no regeneration is needed when stage mode is switched.
-_IS_STAGE = 'local ws = hl.get_active_workspace(); local stage = ws ~= nil and ws.tiled_layout == "monocle"; '
-
-_STAGE_CYCLE = {"left": "cycleprev", "up": "cycleprev", "right": "cyclenext", "down": "cyclenext"}
-
-
-def _render_focus(args):
-    direction = args["direction"]
-    return ('function() ' + _IS_STAGE + 'if stage then '
-            'hl.dispatch(hl.dsp.layout("%s")) else hl.dispatch(%s) end end'
-            % (_STAGE_CYCLE[direction], _render_dispatch("focus", args)))
-
-
 # Alt+Tab works like a browser's Ctrl+Tab: a tap goes back to the previous window (most recently used first), and while
 # the modifier stays down each further Tab steps deeper into that order; releasing the modifier ends the cycle. Hyprland's
 # own focus history cannot be used to put the order right afterwards (in monocle only the first focus of several in one
 # call takes effect, measured 2026-10-26), so BBKOS_MRU keeps the order itself: window.active moves a window to the front
 # (not while a cycle runs, since each step really focuses the window), and the release moves the chosen one to the front.
-# The list is seeded from the focus history when the config first loads; windows that are gone or on another workspace
-# are skipped when a cycle starts.
+# The list is seeded from the focus history when the config first loads. With stage groups (bbkos-groups.lua loaded)
+# a cycle steps between the groups of the active desktop, one step per group (owner, 2026-12-22); without it, between
+# the windows of the active workspace.
 _CYCLE_LUA = """\
 BBKOS_MRU = BBKOS_MRU or {}
 local function bbkos_touch(w)
@@ -317,24 +303,41 @@ function bbkos_cycle(step)
   if not c then
     local ws = hl.get_active_workspace()
     if not ws then return end
-    local rank, list = {}, {}
-    for i, a in ipairs(BBKOS_MRU) do rank[a] = i end
-    for _, w in ipairs(hl.get_windows({ workspace = ws.id })) do
-      if w.mapped then list[#list + 1] = w end
+    local lib = BBKOS_GROUPS_LIB
+    local n = lib and lib.desktop_of(ws.name)
+    local list = {}
+    if n then
+      -- Stage groups: one step per group of this desktop (a group counts once), landing on its last focused window.
+      local wins = {}
+      for _, w in ipairs(hl.get_windows({})) do
+        if w.mapped and w.workspace then
+          wins[#wins + 1] = { address = w.address, workspace = w.workspace.name, floating = w.floating }
+        end
+      end
+      for _, v in ipairs(lib.views(n, wins, BBKOS_MRU)) do
+        if v.workspace == ws.name then table.insert(list, 1, v) else list[#list + 1] = v end
+      end
+    else
+      local rank = {}
+      for i, a in ipairs(BBKOS_MRU) do rank[a] = i end
+      for _, w in ipairs(hl.get_windows({ workspace = ws.id })) do
+        if w.mapped then list[#list + 1] = w end
+      end
+      table.sort(list, function(a, b)
+        if a.active ~= b.active then return a.active end
+        local ra, rb = rank[a.address], rank[b.address]
+        if ra and rb then return ra < rb end
+        if ra or rb then return ra ~= nil end
+        return a.focus_history_id < b.focus_history_id
+      end)
     end
     if #list < 2 then return end
-    table.sort(list, function(a, b)
-      if a.active ~= b.active then return a.active end
-      local ra, rb = rank[a.address], rank[b.address]
-      if ra and rb then return ra < rb end
-      if ra or rb then return ra ~= nil end
-      return a.focus_history_id < b.focus_history_id
-    end)
     c = { list = list, idx = 1 }
     BBKOS_CYCLE = c
   end
   c.idx = (c.idx - 1 + step) % #c.list + 1
   local w = c.list[c.idx]
+  if bbkos_group_fade_window then bbkos_group_fade_window(w.address) end
   if pcall(hl.dispatch, hl.dsp.focus({ window = "address:" .. w.address })) then
     hl.dispatch(hl.dsp.window.bring_to_top())
   end
@@ -371,6 +374,15 @@ def _cycle_release_hook(mods_used):
             "end)\n" % table)
 
 
+def _render_step(args):
+    """Next or previous workspace (Super+scroll). With stage groups (bbkos-groups.lua) a step goes to the next desktop's last
+    group; Hyprland's own "e+1" would land in an unrelated named group workspace (measured 2026-12-22). Without that file it
+    is Hyprland's step as before."""
+    step, rel = ("-1", "e-1") if args.get("direction") == "prev" else ("1", "e+1")
+    return ('function() if bbkos_group_step then bbkos_group_step(%s) else hl.dispatch(hl.dsp.focus({ workspace = "%s" })) end end'
+            % (step, rel))
+
+
 # Binds whose action is a few lines of Lua that look at the live window or config when the key is pressed. Decided at press
 # time, so no regeneration is needed. (Added 2026-10-21, ported from Omarchy's scripts; docs/modules/keybindings.md.)
 _LUA_FUNCTIONS = {
@@ -403,10 +415,10 @@ def render_lua(binds):
         action = expand(b["action"])
         if action["type"] == "exec":
             dsp = _render_dispatch("exec_cmd", {"command": action["command"]})
-        elif action["name"] == "focus" and action.get("args", {}).get("direction") in _STAGE_CYCLE:
-            dsp = _render_focus(action["args"])
         elif action["name"] in _LUA_FUNCTIONS:
             dsp = _LUA_FUNCTIONS[action["name"]]
+        elif action["name"] == "workspace.step":
+            dsp = _render_step(action.get("args", {}))
         elif action["name"] == "window.cycle":
             dsp = _render_cycle(action.get("args", {}), mods)
             cycle_mods.update(mods)

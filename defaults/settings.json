@@ -83,7 +83,8 @@
     "swipe4Up": "none",
     "swipe4Down": "close",
     "swipe4Left": "none",
-    "swipe4Right": "none"
+    "swipe4Right": "none",
+    "wsSwipeTouch": false
   },
   "bar": {
     "layout": [
@@ -114,7 +115,6 @@
     "iconSettings": "material"
   },
   "stage": {
-    "enabled": true,
     "railPosition": "left",
     "railWidth": 110,
     "railPadding": 8,
@@ -125,7 +125,6 @@
     "showTitle": true,
     "showIcon": true,
     "order": "recent",
-    "refreshSeconds": 0,
     "showWithOneWindow": false,
     "reserveSpace": true,
     "animations": true,
@@ -146,7 +145,8 @@
     "recordCameraMirror": true,
     "recordQuality": "ultra",
     "recordFps": 60,
-    "recordDirectory": "~/Videos"
+    "recordDirectory": "~/Videos",
+    "preview": true
   },
   "camera": {
     "exposure": "manual",
@@ -230,7 +230,9 @@
   },
   "branding": {
     "screensaver": true,
-    "effects": ["decrypt"]
+    "effects": [
+      "decrypt"
+    ]
   },
   "notifications": {
     "timeout": 6,

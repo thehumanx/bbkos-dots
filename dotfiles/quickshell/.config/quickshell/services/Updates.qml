@@ -17,7 +17,7 @@ Singleton {
 
     Process {
         id: probe
-        command: ["checkupdates"]
+        command: ["timeout", "600", "checkupdates"]            // a hung mirror must not block every later check
         stdout: StdioCollector { id: out }
         onExited: code => {
             // 0 = updates listed, 2 = none pending, anything else = the check itself failed

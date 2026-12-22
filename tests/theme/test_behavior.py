@@ -43,6 +43,15 @@ class BehaviorTest(unittest.TestCase):
         self.assertEqual((s["behavior"]["cursorHideAfter"], s["behavior"]["snapGap"], s["behavior"]["followMouse"],
                           s["windows"]["animationSpeed"]), (20, 5, "hover", 2.0))
 
+    def test_workspace_slide_is_handed_to_the_groups_code(self):
+        # Stage groups fade between groups of one desktop and put this slide back after (owner, 2026-12-22: desktop
+        # switches keep the slide).
+        self.assertIn('BBKOS_WS_ANIM = { enabled = true, speed = 2.6, bezier = "bbkDrawer", style = "slide", fade_speed = 1.5 }',
+                      render.render_motion(False, 1.0))
+        self.assertIn('BBKOS_WS_ANIM = { enabled = true, speed = 1.3, bezier = "bbkDrawer", style = "slide", fade_speed = 0.75 }',
+                      render.render_motion(False, 2.0))
+        self.assertIn('style = "fade", fade_speed = 1.5 }', render.render_motion(True, 1.0))
+
     def test_animation_speed_divides_every_duration_and_one_changes_nothing(self):
         base, fast = render.render_motion(False, 1.0), render.render_motion(False, 2.0)
         self.assertIn('leaf = "workspaces", enabled = true, speed = 2.6,', base)

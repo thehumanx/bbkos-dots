@@ -5,7 +5,7 @@
 #   Theme engine (section 3b): BBKOS_STATE_DIR (generated files), BBKOS_SETTINGS (settings.json), BBKOS_DISPLAYS (displays.json),
 #   BBKOS_QS_DIR (Quickshell config for the QML import audit) override the default paths;
 #   BBKOS_CHECK_ONLY=theme runs only the theme engine section, BBKOS_CHECK_ONLY=kernel only the running-kernel check,
-#   BBKOS_CHECK_ONLY=crashes only the coredump check, BBKOS_CHECK_ONLY=hyprload only the generated-file load record
+#   BBKOS_CHECK_ONLY=crashes only the coredump check, BBKOS_CHECK_ONLY=awake only the awake-mode note, BBKOS_CHECK_ONLY=hyprload only the generated-file load record
 #   (BBKOS_HYPR_LOAD_ERRORS overrides its path), BBKOS_CHECK_ONLY=qtbuild only the Quickshell/Qt build check (BBKOS_QS_LOG: a
 #   file with the log text instead of this run's journal); the other checks need the live session.
 set -u
@@ -99,16 +99,33 @@ check_kernel() {
 # Crashes since this graphical session started (a logout crashing its clients shows up in the NEXT login's history, not here).
 # One line per program: count, name and path. From the JSON listing: the text columns end in SIZE, not EXE (the old
 # `awk '{print $NF}'` printed "1 1.2G" for a Figma crash, 2026-10-28).
+# Only the desktop's own programs, run from /usr, fail the check. An app's crash is a note: 30 crashes of an app under
+# development made every update end in "FAILED" (2026-12-22).
 check_crashes() {
-    local session_start dumps
+    local session_start dumps desktop apps
     session_start=$(systemctl --user show graphical-session.target -p ActiveEnterTimestamp --value 2>/dev/null)
     dumps=$(coredumpctl list --since "$session_start" --json=short --no-pager 2>/dev/null | python3 -I -c '
-import collections, json, os, sys
+import collections, json, os, re, sys
+DESKTOP = re.compile(r"/usr/(.*/)?(Hyprland|Xwayland|quickshell|qs|hypr(idle|lock|sunset|ctl)|xdg-desktop-portal[^/]*|xdg-document-portal|"
+                     r"pipewire[^/]*|wireplumber|cliphist|wl-paste|wl-copy|uwsm[^/]*|greetd|dbus-[^/]*|systemd[^/]*|"
+                     r"upowerd|power-profiles-daemon|NetworkManager|wpa_supplicant|bluetoothd|polkitd)")
 text = sys.stdin.read().strip()
 exes = collections.Counter(d.get("exe") or "?" for d in (json.loads(text) if text else []))
 for exe, n in sorted(exes.items()):
-    print(f"{n:3d} {os.path.basename(exe)} ({exe})")' 2>/dev/null)
-    if [ -z "$dumps" ]; then ok "no crashes (coredumps) in this session"; else fail "coredumps in this session:"; echo "$dumps" | sed 's/^/          /'; fi
+    kind = "desktop" if DESKTOP.fullmatch(exe) else "app"
+    print(f"{kind} {n:3d} {os.path.basename(exe)} ({exe})")' 2>/dev/null)
+    desktop=$(sed -n 's/^desktop //p' <<<"$dumps"); apps=$(sed -n 's/^app //p' <<<"$dumps")
+    if [ -z "$dumps" ]; then ok "no crashes (coredumps) in this session"; fi
+    if [ -n "$desktop" ]; then fail "desktop programs crashed in this session (coredumpctl info NAME):"; echo "$desktop" | sed 's/^/          /'; fi
+    if [ -n "$apps" ]; then note "apps crashed in this session (not part of bbkOS):"; echo "$apps" | sed 's/^/          /'; fi
+}
+
+# Awake mode (bbkos-awake) survives a reboot and turns the automatic lock off, so one left on for days is worth a line.
+check_awake() {
+    local flag="${XDG_STATE_HOME:-$HOME/.local/state}/bbkos/awake" days
+    [ -e "$flag" ] || return 0
+    days=$(( ($(date +%s) - $(stat -c %Y "$flag")) / 86400 ))
+    if [ "$days" -ge 1 ]; then note "awake mode has been on for $days days: no automatic lock, dim or suspend when idle (bbkos-awake off)"; fi
 }
 
 # hyprland.lua loads the generated files under pcall, which keeps their errors out of `hyprctl configerrors`; it writes
@@ -143,9 +160,10 @@ case "${BBKOS_CHECK_ONLY:-}" in
     theme) check_theme; finish ;;
     kernel) check_kernel; finish ;;
     crashes) check_crashes; finish ;;
+    awake) check_awake; finish ;;
     hyprload) check_hypr_load; finish ;;
     qtbuild) check_qt_build; finish ;;
-    *) fail "unknown BBKOS_CHECK_ONLY value '${BBKOS_CHECK_ONLY}' (only: theme, kernel, crashes, hyprload, qtbuild)"; finish ;;
+    *) fail "unknown BBKOS_CHECK_ONLY value '${BBKOS_CHECK_ONLY}' (only: theme, kernel, crashes, awake, hyprload, qtbuild)"; finish ;;
 esac
 
 # 1. Unmerged package config files: merge with `pacdiff`.
@@ -187,6 +205,7 @@ elif [ "$count" -eq 1 ] && printf '%s' "$last_lock_event" | grep -q unlocked; th
 else
     ok "no stray hyprlock"
 fi
+check_awake
 
 # 6. Sleep configuration: a forgotten test drop-in changes how long the laptop waits before hibernating.
 extra=$(ls /etc/systemd/sleep.conf.d/ 2>/dev/null | grep -v '^bbkos\.conf$')

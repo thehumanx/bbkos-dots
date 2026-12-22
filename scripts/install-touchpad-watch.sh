@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # install-touchpad-watch.sh [--uninstall] [--prefix DIR]
-# Installs the touchpad diagnostic logger (docs/modules/touchpad.md, "Diagnostic watch"):
+# Installs the touchpad watch, which logs the mouse-mode fault and repairs it (docs/modules/touchpad.md); the repair needs
+# the helper from install-touchpad-helper.sh:
 #   /usr/local/sbin/bbkos-touchpad-watch                  root:root 0755, a copy of touchpad/bbkos-touchpad-watch
 #   /etc/systemd/system/bbkos-touchpad-watch.service      root:root 0644, a copy of touchpad/bbkos-touchpad-watch.service
 # then enables and starts the service. It writes /var/log/bbkos-touchpad-watch.log (0644).

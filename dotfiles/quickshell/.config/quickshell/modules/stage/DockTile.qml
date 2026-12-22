@@ -17,7 +17,7 @@ Item {
     property bool add: false
     property bool running: false
     readonly property var entry: Dock.entryFor(appId)
-    readonly property bool hovered: area.containsMouse || remove.containsMouse
+    readonly property bool hovered: area.containsMouse || remove.containsMouse || spring.containsDrag
     readonly property string iconSource: {
         if (!entry || !entry.icon) return ""
         return entry.icon.startsWith("/") ? "file://" + entry.icon : Quickshell.iconPath(entry.icon, "application-x-executable")
@@ -87,7 +87,7 @@ Item {
 
     MouseArea {                             // × : unpin
         id: remove
-        visible: !tile.add && tile.hovered
+        visible: !tile.add && (area.containsMouse || remove.containsMouse)     // not while a file is held over the tile
         width: 18; height: 18
         anchors { top: parent.top; right: parent.right }
         hoverEnabled: true
@@ -99,5 +99,13 @@ Item {
             color: remove.containsMouse ? Theme.accent : Theme.dim
             font.pixelSize: Theme.fontSize + 2
         }
+    }
+
+    // A file held over a running app's tile brings its window forward (SpringDrop.qml); a tile with no window does nothing.
+    SpringDrop {
+        id: spring
+        anchors.fill: parent
+        rail: tile.rail
+        address: !tile.add && tile.running ? (Dock.running[tile.appId] || "") : ""
     }
 }

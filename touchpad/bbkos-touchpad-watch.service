@@ -1,5 +1,5 @@
 [Unit]
-Description=bbkOS touchpad diagnostics: is the touchpad still in touchpad mode after charger, monitor and sleep events
+Description=bbkOS touchpad watch: finds the mouse-mode fault after charger, monitor and sleep events and reloads the driver
 
 [Service]
 ExecStart=/usr/local/sbin/bbkos-touchpad-watch
