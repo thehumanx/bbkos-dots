@@ -1,0 +1,13 @@
+[Unit]
+Description=Crash alerts (bbkos-crash-watch)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+# Waits on the journal and notifies when a program crashes or is stopped for memory (docs/modules/crash-alerts.md).
+ExecStart=%h/.local/bin/bbkos-crash-watch
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

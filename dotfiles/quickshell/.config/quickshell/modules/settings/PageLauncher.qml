@@ -4,11 +4,11 @@ import Quickshell.Io
 import qs
 import qs.components
 
-// Launcher page: what the bbkOS menu (Super+R) searches and how. Keys mirror settings.py (launcher.*); modules/launcher/Launcher.qml
+// Launcher page: what the bbkOS menu searches and how. Keys mirror settings.py (launcher.*); modules/launcher/Launcher.qml
 // reads them live (docs/modules/menu.md). "Forget" clears what the menu learned from what you opened.
 SettingsPage {
     id: page
-    note: "The menu opens with Super+R."
+    note: "The menu's shortcut is on the Keybindings page."
 
     property bool confirming: false
     property string result: ""

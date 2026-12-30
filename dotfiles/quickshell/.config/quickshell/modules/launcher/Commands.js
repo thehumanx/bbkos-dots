@@ -52,6 +52,9 @@ var COMMANDS = [
     { id: "screenshot", title: "Screenshot", glyph: "", keywords: ["capture", "snip"], run: { exec: ["omasnap"] } },
     { id: "record", title: "Record the screen", glyph: "", keywords: ["video", "capture"], run: { panel: "record" } },
     { id: "ocr", title: "Copy text from the screen", subtitle: "OCR", glyph: "", keywords: ["ocr", "text"], run: { exec: ["bbkos-ocr"] } },
+    { id: "install", title: "Install an app", subtitle: "From Arch, Flathub or the AUR", glyph: "\uf019", keywords: ["add", "download", "package", "software", "store", "get"], run: { install: "" } },
+    { id: "qr-camera", title: "Scan QR code", subtitle: "With the camera: joins Wi-Fi, opens links, copies text", glyph: "\uf029", keywords: ["qr", "scan", "camera", "wifi", "code"], run: { exec: ["bbkos-qr", "camera"] } },
+    { id: "qr-screen", title: "Scan QR code on the screen", subtitle: "Joins Wi-Fi, opens links, copies text", glyph: "\uf029", keywords: ["qr", "scan", "screen", "wifi", "code"], run: { exec: ["bbkos-qr", "screen"] } },
 
     // Look
     { id: "light", title: "Light mode", glyph: "", keywords: ["theme", "appearance"], run: { mode: "light" } },

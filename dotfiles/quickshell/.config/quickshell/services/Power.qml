@@ -4,6 +4,8 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.UPower
 import qs.components
+import "../components/Duration.js" as Duration
+import "../components/BatteryTone.js" as BatteryTone
 
 // Battery and power-profile state. All values are bindings fed by UPower / power-profiles-daemon over D-Bus.
 Singleton {
@@ -23,6 +25,26 @@ Singleton {
     readonly property real watts: Math.abs(device.changeRate)
     readonly property real healthPercent: battery && battery.healthSupported ? battery.healthPercentage : -1
     readonly property int secondsLeft: charging ? device.timeToFull : device.timeToEmpty   // 0 = UPower has no estimate yet
+
+    // "charging", "full", "low" or "": the bar's battery colour. tonePreview shows another one for a moment (test hook, BatteryAlerts).
+    property string tonePreview: ""
+    readonly property string tone: tonePreview !== "" ? tonePreview : BatteryTone.of(percent, pluggedIn)
+    readonly property color toneColor: BatteryTone.COLORS[tone] ?? "transparent"
+    Timer { running: root.tonePreview !== ""; interval: 3000; onTriggered: root.tonePreview = "" }
+
+    // What the last sleep cost, written by bbkos-sleep-stats after each wake: "3.2% in 9 h 5 min", "" = nothing measured yet.
+    FileView {
+        id: sleepFile
+        path: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") ?? "") + "/.local/state") + "/bbkos/sleep.json"
+        printErrors: false                        // no file until the first sleep
+    }
+    function reloadSleep() { sleepFile.reload() }
+    readonly property string lastSleep: {
+        try {
+            const s = JSON.parse(sleepFile.text()).last
+            return (s.charged ? "On the charger, " : s.percent.toFixed(1) + "% in ") + Duration.approx(s.seconds)
+        } catch (e) { return "" }
+    }
 
     // Is any charger or USB-C source connected? Windows and macOS show the plug the moment power arrives; UPower only
     // says "charging" 2-3 s later (the embedded controller flips the battery state late, measured 2026-10-19: cable

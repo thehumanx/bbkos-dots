@@ -26,6 +26,8 @@ ColumnLayout {
     }
     readonly property string cycleText: { try { return cycles.text().trim() } catch (e) { return "" } }
 
+    Component.onCompleted: Power.reloadSleep()
+
     PopupHeader { title: "Battery"; status: root.state; statusColor: Power.pluggedIn ? Theme.accent : Theme.dim }
 
     RowLayout {
@@ -82,6 +84,11 @@ ColumnLayout {
     SettingRow {
         label: "Uptime"; labelWidth: 196
         Txt { text: root.duration(ScreenTime.uptimeSeconds); Layout.fillWidth: true; horizontalAlignment: Text.AlignRight }
+    }
+    SettingRow {
+        visible: Power.lastSleep !== ""
+        label: "Used in last sleep"; labelWidth: 196
+        Txt { text: Power.lastSleep; Layout.fillWidth: true; horizontalAlignment: Text.AlignRight }
     }
     SettingRow {
         label: Power.discharging ? "Since last charge" : "Plugged in for"; labelWidth: 196

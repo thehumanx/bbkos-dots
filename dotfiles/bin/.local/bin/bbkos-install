@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""bbkos-install: what can be installed, and installing it, for the menu's "Install an app" (docs/modules/menu.md).
+
+  bbkos-install list             every package of the Arch repositories and every Flathub app, one per line (tab-separated:
+                                 source, id, name, description, installed). From the lists already on the disk: no network
+  bbkos-install pacman PACKAGE   install it in a floating terminal, where pacman shows what comes along and asks first
+  bbkos-install flatpak APP_ID   the same from Flathub
+  bbkos-install aur WORDS        search the AUR with yay in a terminal; it shows the build files before anything is built
+"""
+import os
+import re
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+PACMAN = Path(os.environ.get("BBKOS_PACMAN_DIR", "/var/lib/pacman"))
+FLATPAK = Path(os.environ.get("BBKOS_FLATPAK_DIR", "/var/lib/flatpak"))
+CACHE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "bbkos/install-list.tsv"
+APPSTREAM = FLATPAK / "appstream/flathub/x86_64/active/appstream.xml"
+
+
+def clean(text):
+    return " ".join((text or "").split())
+
+
+def parse_pacman(text):
+    rows, head = [], None
+    for line in text.splitlines():
+        if line.startswith(" "):
+            if head:
+                rows.append(("pacman", head[0], head[0], clean(line), head[1]))
+            head = None
+        elif "/" in line:
+            head = (line.split(" ", 1)[0].split("/", 1)[1], "1" if "[installed" in line else "")
+    return rows
+
+
+def flathub(path, installed):
+    rows = []
+    if not path.is_file():
+        return rows
+    for _, el in ET.iterparse(path):
+        if el.tag != "component":
+            continue
+        bundle = el.findtext("bundle") or ""
+        if el.get("type") in ("desktop-application", "desktop", "console-application") and bundle.startswith("app/"):
+            app = bundle.split("/")[1]
+            rows.append(("flatpak", app, clean(el.findtext("name")) or app, clean(el.findtext("summary")), "1" if app in installed else ""))
+        el.clear()
+    return rows
+
+
+def stamp():
+    """Changes whenever a package list or what is installed does."""
+    out = []
+    for p in (*sorted(PACMAN.glob("sync/*.db")), PACMAN / "local", APPSTREAM.parent.parent, FLATPAK / "app", Path(__file__).resolve()):
+        try:
+            out.append(str(p.stat().st_mtime_ns))
+        except OSError:
+            out.append("0")
+    return "#" + " ".join(out)
+
+
+def listing():
+    key = stamp()
+    try:
+        head, _, body = CACHE.read_text().partition("\n")
+        if head == key:
+            return body
+    except OSError:
+        pass
+    env = {**os.environ, "LC_ALL": "C.UTF-8"}
+    out = subprocess.run(["pacman", "-Ss"], capture_output=True, text=True, env=env, timeout=60).stdout
+    apps = FLATPAK / "app"
+    rows = parse_pacman(out) + flathub(APPSTREAM, set(os.listdir(apps)) if apps.is_dir() else set())
+    body = "".join("\t".join(r) + "\n" for r in rows)
+    CACHE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = CACHE.with_suffix(f".{os.getpid()}")
+    tmp.write_text(key + "\n" + body)
+    tmp.replace(CACHE)
+    return body
+
+
+TERMINAL = {
+    "pacman": 'echo "Installing $1 from the Arch repositories"; echo; '
+              'sudo pacman -S --needed -- "$1" || { echo; echo "Not installed. If a file was not found (404), update the system first."; }',
+    "flatpak": 'echo "Installing $1 from Flathub"; echo; flatpak install flathub "$1" || { echo; echo "Not installed."; }',
+    # The build files of an AUR package are shown before it is built (docs/decisions/0004-applications.md).
+    "aur": 'echo "The AUR holds packages made by users: read the build file before you say yes."; echo; yay --aur --editmenu --diffmenu "$1"',
+}
+
+
+def install(source, what):
+    ok = r"[A-Za-z0-9@_+][A-Za-z0-9@._+-]*" if source != "aur" else r"[A-Za-z0-9@_+][A-Za-z0-9@._+ -]{0,60}"
+    if not re.fullmatch(ok, what):
+        print(f"not a valid name: {what}", file=sys.stderr)
+        return 2
+    os.execvp("uwsm", ["uwsm", "app", "--", "kitty", "--class", "bbkos-tui-install", "-e", "bash", "-c",
+                       TERMINAL[source] + '; echo; read -rsn1 -p "Press a key to close"', "_", what])
+
+
+def main(argv):
+    if argv == ["list"]:
+        sys.stdout.write(listing())
+        return 0
+    if len(argv) == 2 and argv[0] in TERMINAL:
+        return install(*argv)
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -18,6 +18,13 @@ SettingsPage {
 
     SettingsSection {
         title: "Cards"
+        SettingChoice {
+            label: "Active card"
+            hint: "How the card of the window in front stands out"
+            key: "stage.activeStyle"
+            model: [{ value: "outline", label: "Outline" }, { value: "liquid", label: "Liquid" }, { value: "arrow", label: "Arrow" },
+                    { value: "pullout", label: "Pull-out" }]
+        }
         SettingSlider { label: "Card length"; hint: "Along the rail"; key: "stage.cardHeight"; from: 60; to: 240; step: 10; suffix: " px" }
         SettingSlider { label: "Gap between cards"; key: "stage.cardGap"; from: 0; to: 32; step: 2; suffix: " px" }
         SettingSlider { label: "Corner radius"; key: "stage.cardRadius"; from: 0; to: 24; step: 2; suffix: " px" }

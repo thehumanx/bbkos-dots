@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# bbkos-sleep-stats: how much battery each sleep used (docs/modules/panels.md); `show` lists the last ones.
+#   before | after   run by hypridle around a sleep (hypridle.conf)
+# `before` uses only the shell's own commands: it takes a few milliseconds, and the laptop may freeze right after.
+supplies="${BBKOS_POWER_SUPPLY:-/sys/class/power_supply}"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/bbkos"
+
+reading() {       # "time energy_now energy_full charger", µWh
+    local d now="" full="" ac=0 on
+    for d in "$supplies"/*; do
+        if [ -r "$d/energy_now" ]; then now=$(<"$d/energy_now"); full=$(<"$d/energy_full")
+        elif [ -r "$d/online" ]; then on=$(<"$d/online"); [ "$on" = 0 ] || ac=1; fi
+    done
+    [ -n "$now" ] && [ -n "$full" ] || return 1
+    line="$EPOCHSECONDS $now $full $ac"
+}
+
+case "${1:-}" in
+    before) reading || exit 0; [ -d "$state" ] || mkdir -p "$state"; echo "$line" > "$state/sleep-before"; exit 0 ;;
+    # The battery controller needs a moment after a wake before its figure is new.
+    after) [ -f "$state/sleep-before" ] || exit 0; sleep "${BBKOS_SLEEP_SETTLE:-2}"; reading || exit 0; set -- after "$line" ;;
+esac
+export PYTHONDONTWRITEBYTECODE=1        # the package is Stow-linked into the repo
+export PYTHONPATH="$(dirname "$(realpath "$0")")/../lib"
+exec python3 -c 'import sys; from bbkos_theme.sleepstats import main; sys.exit(main(sys.argv[1:]))' "$@"

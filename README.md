@@ -24,7 +24,7 @@ Colours come from the wallpaper. Every look and behaviour setting (bar, gaps, ra
 The parts that set this desktop apart. Each one is a switch you can turn off.
 
 - **Grid mode.** One toggle (Settings > bbkOS > Grid mode) turns the desktop into flat cells with one-pixel borders: the bar's widgets and the rail are touching cells, a single line runs along all four screen edges, and popups have no shadows or rounded corners (they can keep their round corners). Windows keep your own margin and corner radius, so each one sits as a rounded card inside the grid. Every line lands on a whole screen pixel, also at fractional scales. Inspired by the key grid of my Android keyboard, [Omakey](https://github.com/thehumanx/omakey). On in the default look.
-- **Stage mode with groups.** Every app opens on its own, full size, and the others wait as picture cards in a rail at the edge; click a card to bring it forward. Drag one card onto another and those windows tile side by side as one group, with one card, one step of `Alt+Tab` and one place on the rail; right-click a card to take a window out or ungroup. Hold a file you are dragging over a card and that window comes forward to take the drop. The bar, the workspace keys and a three-finger swipe move between workspaces, whatever groups they hold. Inspired by macOS Stage Manager. The rail's size, position and look are on Settings > bbkOS.
+- **Stage mode with groups.** Every app opens on its own, full size, and the others wait as picture cards in a rail at the edge; click a card to bring it forward. Drag one card onto another and those windows tile side by side as one group, with one card, one step of `Alt+Tab` and one place on the rail; right-click a card to take a window out or ungroup. Drag a card to another monitor to move the app there. The card in front is marked the way you choose: an outline, a liquid shape that melts into its window and flows to the next one, an arrow, or a card pulled out against the window (Settings > bbkOS > Stage mode, "Active card"). Holding `Alt+Tab` shows a preview of every window to step through or click. Hold a file you are dragging over a card and that window comes forward to take the drop. The bar, the workspace keys and a three-finger swipe move between workspaces, whatever groups they hold. Inspired by macOS Stage Manager. The rail's size, position and look are on Settings > bbkOS.
 - **Rail and pinned apps.** The rail also holds your pinned apps: click a tile to bring the app forward or start it, `+` to pin one from the menu, hover and `×` to unpin; a dot shows which ones are running; the cards of open windows show the app icon in the middle. Put the rail on any screen edge, along its whole length or only as long as its contents, and align it (and its tiles and cards) to the start, centre or end; on the top or bottom it is a single row. Outside grid mode it follows the bar's look: background, blur, rounded corners, floating and pill style. Pinned apps are on in grid mode and a switch of their own otherwise. At the far end of the rail, an optional "Recent files" card fans out your newest downloads, screenshots and screen recordings on hover; drag one straight into another app, or click to open it (Settings > bbkOS > Rail and pinned apps, "Recent files", off by default).
 - **Settings app for the details.** `Super+,` opens a real window with 17 pages in five groups (the first, bbkOS, gathers what is particular to this desktop: grid mode, the rail and pinned apps, stage mode) and a search box that finds any single setting, with "Reset these" per section and a reset for the page you are on. If the look, behaviour or hardware can be changed, it is in there; nothing is hidden in a file you have to know about.
 - **Global menu.** `Super+R` is one search box for apps, web apps, commands, settings pages *and single settings*, plus a calculator and a web search; it ranks like Raycast and learns what you open. Inspired by typecraft's Raycast-style launcher for Linux ([oma-cast](https://github.com/typecraft-dev/oma-cast)); the ranking follows the behaviour its spec documents, the code is written from scratch.
@@ -35,7 +35,7 @@ The parts that set this desktop apart. Each one is a switch you can turn off.
 
 ## What is in it
 
-- **Shell:** bar, launcher, notifications, lock screen (hyprlock), OSDs, clipboard history with preview, emoji picker, screen recorder, webcam controls, calendar and timer. All QML in `dotfiles/quickshell`.
+- **Shell:** bar, launcher, notifications, lock screen (hyprlock), OSDs, clipboard history with preview, emoji picker, screen recorder, QR code scanner, crash alerts, webcam controls, calendar and timer. All QML in `dotfiles/quickshell`.
 - **Theme engine:** `bbkos-theme` turns the wallpaper into colours for the shell, kitty, GTK 3/4, hyprlock and Hyprland; every text colour is lifted until it passes WCAG contrast on the surface it is drawn on.
 - **Display handling:** per-monitor scale, mode and layout, DDC/CI brightness for external monitors, a night-light schedule.
 - **Laptop:** battery and power-profile popups, lid actions, optional root helpers for power limits, charge mode and a touchpad stall fix.
@@ -44,12 +44,12 @@ The parts that set this desktop apart. Each one is a switch you can turn off.
 
 ## Settings at a glance
 
-`Super+,` opens the settings window: 17 pages in five groups, 236 searchable rows. Every value lives in `~/.config/bbkos/settings.json`; `bbkos-theme set section.key value` changes the same thing from a terminal.
+`Super+,` opens the settings window: 17 pages in five groups, 250 searchable rows. Every value lives in `~/.config/bbkos/settings.json`; `bbkos-theme set section.key value` changes the same thing from a terminal.
 
 | Group | Page (tabs) | What you can change |
 |---|---|---|
-| **bbkOS** | **bbkOS** (Grid mode, Rail and pinned apps, Stage mode) | grid mode and round controls; pinned apps, recent files, the rail's edge, thickness, hugging, alignment, padding; the window cards |
-| **Look** | **Appearance** (Wallpaper and colours, Style, Terminal) | wallpaper picker; dark or light, or switch by time of day; colour scheme (9 styles), contrast, accent strength; font, text size, radii, gaps, popup shadow, reduced motion; kitty font, padding and opacity |
+| **bbkOS** | **bbkOS** (Grid mode, Rail and pinned apps, Stage mode) | grid mode and round controls; pinned apps, recent files, the rail's edge, thickness, hugging, alignment, padding; the window cards and how the active one is marked |
+| **Look** | **Appearance** (Wallpaper and colours, Style, Terminal) | wallpaper picker; dark or light, or switch by time of day; colour scheme (9 styles), contrast, accent strength; font, text size, radii, gaps, popup shadow, reduced motion; kitty font, padding, opacity and prompt style |
 | | **Bar** (Layout, Look, Widgets) | position (any edge), thickness, floating, hugging, widget order by drag, switch any widget off; opacity, blur, pills, icon style; clock format, hover date, calendar week start, week numbers and moon, music widget width |
 | | **Windows** (Look, Behaviour) | gaps, border, rounding, opacity, shadow, blur, animation speed; focus follows mouse, workspace switching |
 | | **Lock screen** | avatar picture, position and size of every element (clock, date, welcome text, password field, battery), blur, brightness with auto-dim, 12/24 h |
@@ -158,7 +158,7 @@ uwsm start hyprland-uwsm.desktop
 | | Keys |
 |---|---|
 | **Apps** | `Super+Q` terminal · `Super+E` files · `Super+R` launcher · `Super+,` settings · `Super+L` system menu |
-| **Windows** | `Super+C` close · `Super+V` float · `Super+F` fullscreen · `Alt+Tab` next group |
+| **Windows** | `Super+C` close · `Super+V` float · `Super+F` fullscreen · `Alt+Tab` previews of the open windows |
 | **Workspaces** | `Super+1…0` go to · `Super+Shift+1…0` move the window there · `Super+S` scratch workspace |
 | **Capture** | `Super+Shift+S` screenshot · `Super+Shift+T` copy text from the screen (OCR) · `Super+Shift+R` record menu |
 | **Tools** | `Super+Ctrl+V` clipboard history · `Super+;` emoji · `Super+Ctrl+X` dictation (opt-in) |

@@ -136,6 +136,8 @@ hook runs the `--exec` command (a marker file appeared). Not verified: a real mo
 
 `bbkos-ocr`: `slurp` picks a region, `grim` captures it, `ffmpeg` upscales 2x (Lanczos), `tesseract --oem 1 --psm 6` reads it, `wl-copy` copies the text and a notification says so. `BBKOS_OCR_LANGS` sets the languages (default `eng`); `BBKOS_OCR_REGION="X,Y WxH"` skips the picker (test hook). Verified with that hook on a region of the terminal: the text on screen came back in the clipboard. Not verified: the interactive `slurp` selection.
 
+QR codes on the screen or in front of the webcam: `bbkos-qr`, `qr.md`.
+
 ## Nice to have
 
 - **2x ("retina") window screenshots.** Asked 2026-10-21, tested, not built. The panel is 1x, so a real 2x image needs the app

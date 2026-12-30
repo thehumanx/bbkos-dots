@@ -124,6 +124,15 @@ def processes_with_home(prefix: str) -> list:
     return out
 
 
+def _reap(pid: int) -> None:
+    """Collect an exited child. Until then it is a zombie that still answers signal 0, and the waits below ran their full
+    2 x 5 s for every process that had already gone (found 2026-12-25). Not our child: nothing to do."""
+    try:
+        os.waitpid(pid, os.WNOHANG)
+    except ChildProcessError:
+        pass
+
+
 def _kill_group(pid: int, wait_s: float = 5.0) -> None:
     """TERM, then KILL, the process group led by pid (the shell and its children, or the nested Hyprland's)."""
     for sig in (signal.SIGTERM, signal.SIGKILL):
@@ -133,6 +142,7 @@ def _kill_group(pid: int, wait_s: float = 5.0) -> None:
             return
         end = time.monotonic() + wait_s
         while time.monotonic() < end:
+            _reap(pid)
             try:
                 os.killpg(pid, 0)
             except (ProcessLookupError, PermissionError):
@@ -177,6 +187,7 @@ def _kill(pid: int, wait_s: float = 5.0) -> None:
             return
         end = time.monotonic() + wait_s
         while time.monotonic() < end:
+            _reap(pid)
             try:
                 os.kill(pid, 0)
             except ProcessLookupError:

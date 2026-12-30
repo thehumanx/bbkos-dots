@@ -52,7 +52,7 @@ duration or curve; the exceptions are the wallpaper cross-fade (400 ms, rare and
 | Toggles, sliders, hover colours, bar highlight | 120 ms ease-out | state change |
 | Windows (Hyprland) | open: pop in from 90 % in 220 ms; close: 140 ms; move/resize 260 ms; fades 180/140 ms | |
 | Workspaces (Hyprland) | slide, 260 ms, drawer curve (vertical for the special workspace); a switch between stage groups of one desktop cross-fades in 150 ms instead (since 2026-12-22, `stage.md` "Animation"); a switch to a higher desktop comes in from the right, to a lower one from the left | the three-finger swipe plays the same slide |
-| Layers (Hyprland) | fade 160 ms in, 120 ms out, except `bbkos-panel` and `bbkos-picker` (layer rule `bbkos-instant-layers`) | the popup animates its own card; pickers are instant |
+| Layers (Hyprland) | fade 160 ms in, 120 ms out, except `bbkos-panel`, `bbkos-picker` and `bbkos-switcher` (layer rule `bbkos-instant-layers`) | the popup animates its own card; pickers and the Alt+Tab strip are instant |
 
 **Popup exit:** `Panels.qml` keeps the last panel name in `root.shown` for `durExit + 20` ms after `PanelState.open`
 goes empty, so the card can leave before the windows are destroyed. While `leaving`, the overlay has an empty input

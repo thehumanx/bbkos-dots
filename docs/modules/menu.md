@@ -2,7 +2,7 @@
 
 One search box for apps, web apps, bbkOS commands, settings pages and single settings, a calculator and a web search, ranked the way
 Raycast ranks its root search and learning from what is opened. It replaced the app-only launcher on 2026-10-23, on
-the same key (`Super+R`, `qs ipc call launcher toggle`). It also creates and removes web apps: a site in its own Vivaldi
+the same key (default `Super+R`; the owner moved it to `Super+Space` on 2026-10-29, `qs ipc call launcher toggle`). It also creates and removes web apps: a site in its own Vivaldi
 window with its own entry. Source: `dotfiles/quickshell/.config/quickshell/modules/launcher/{Launcher,MenuWindow}.qml`,
 `Rank.js`, `Commands.js`; command `bbkos-webapp`; tests `tests/launcher/`.
 
@@ -15,7 +15,11 @@ window with its own entry. Source: `dotfiles/quickshell/.config/quickshell/modul
   for Raycast 2.8), frecency and learned search terms, Ctrl+1-9 quick picks, a calculator and a web-search fallback. Re-read
   2026-11-02: from its commits of 2026-10-22 to 29 we took "Enter on an app switches to its open window, Shift+Enter starts
   a new one" (`Switching to an open app` below). Not taken: its Rust search helper (`flea-search`, 43 ms to 8 ms on their
-  machine; ours is not slow enough to need a build step) and its Omarchy menu changes.
+  machine; ours is not slow enough to need a build step) and its Omarchy menu changes. Re-read 2026-12-24 (now MIT; 89 commits, last
+  2026-11-30). New there: a window kept ready while hidden (130 ms to one frame), clipboard history with a preview, emoji grid,
+  script commands, `Super+J/K`, theme switching, a HUD; fixes for input-method text (ours is a real text field, not affected)
+  and icon flicker. Nothing taken yet; ours was on screen about 180 ms after the command (75 of them `qs` itself).
+- **Pond** (`pm`, BSD, read 2026-12-24): installing from the launcher. Not taken: its catalogue of 4,125 apps (theirs to keep up).
 - **Omarchy** (MIT): `omarchy-webapp-install` and `omarchy-launch-webapp` for web apps (icon lookup, `--app=`,
   `StartupWMClass`, refusing non-http(s) addresses).
 - **Emil Kowalski** (`motion.md`): something opened from the keyboard many times a day gets no animation, "Raycast has
@@ -61,6 +65,20 @@ remember. Not checked on screen yet (the session was locked when it was built).
 
 Log out, restart, shut down and Remove web app ask first: the first Enter turns the row red ("Press Enter again to
 ...") for 4 s, as every destructive action in bbkOS. Keys: Up/Down, Enter, Ctrl+1-9 (the row with that number), Esc.
+
+## Installing an app (2026-12-24)
+
+"Install an app" in the menu, or "Install “QUERY”…" at the end of a search with fewer than six matches. The same window then searches
+the Arch repositories and Flathub; Enter opens a floating terminal (class `bbkos-tui-install`) where pacman or flatpak shows what comes
+along and asks. The last row searches the AUR with `yay`, which shows the build file first (`docs/decisions/0004-applications.md`). Esc goes back.
+
+- **No network while searching.** `bbkos-install list` reads pacman's lists and Flathub's catalogue from the disk: 19,069 rows, 2 s the
+  first time, then 0.2 s from `~/.cache/bbkos/install-list.tsv` until a list or an installed package changes. New apps appear after the next update.
+- `Install.js` is a plain text match (70 to 120 ms over all rows in the shell, so it waits for a 120 ms pause in typing). Libraries, language
+  packs and help files come after programs; Arch before Flathub. The list leaves memory when the menu closes.
+- An old package list can name a file that is gone (404): the terminal says to update first. It never refreshes the list alone, which on
+  Arch would be a partial upgrade.
+- **Verified:** the search on the live menu (screenshot, timings). **Not verified:** a real installation.
 
 ## Ranking (`Rank.js`)
 

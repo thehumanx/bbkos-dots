@@ -73,7 +73,11 @@ Measured 2026-10-21 (edge energy of the bar crop, ffmpeg `sobel`+`signalstats`):
 
 ## Widget colours (2026-10-21)
 
-Widgets lean toward the wallpaper tints through `Txt.tone(Theme.accentN)` (`Theme.tinted`, strength `shell.tint`): Network and Notifications-read use accent / accent2, Clock, Audio, Bluetooth, Workspaces and the gear accent3, Display, Battery and Updates accent2. State colours are unchanged (accent when connected, plugged in or open; warn and crit on a low battery).
+Widgets lean toward the wallpaper tints through `Txt.tone(Theme.accentN)` (`Theme.tinted`, strength `shell.tint`): Network and Notifications-read use accent / accent2, Clock, Audio, Bluetooth, Workspaces and the gear accent3, Display, Battery and Updates accent2. State colours are unchanged (accent when connected or open).
+
+## Battery colours (2026-12-24)
+
+Owner: "irrespective of the theme, i want this battery widget to be of blue tint when charger is connected, red when low battery and green tint when full". Fixed colours (`components/BatteryTone.js`), the only bar colours that do not come from the theme: **green** `#22c55e` from 99% (with or without the charger), **blue** `#3b82f6` on the charger, **red** `#ef4444` at 20% or less without it, else the normal pill. Drawn as a plate at 45% behind the widget (`BarItem.tint`, every bar mode); the text leans 12% to the colour, so it stays readable (contrast at least 4.5, computed for a dark and a light theme). **Verified** by screenshot on the live bar: top with individual pills (all three), left individual, right and top without pills, bottom grouped. **Not verified:** a light theme on screen, a real low or full battery (previewed). The popup keeps the theme's colours. Test hook: `qs ipc call battery preview low|full|charging` (3 s).
 
 ## Active widget (2026-10-21)
 

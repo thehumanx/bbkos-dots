@@ -92,10 +92,19 @@ ColumnLayout {
                 onChosen: v => Displays.setScale(card.modelData.name, v)
             }
 
-            Txt { visible: card.modelData.modes.length > 1; text: "Resolution and refresh rate"; Layout.topMargin: 4 }
+            Txt { visible: rates.visible; text: "Refresh rate"; Layout.topMargin: 4 }
             Chips {
-                visible: card.modelData.modes.length > 1
-                model: card.modelData.modes
+                id: rates
+                visible: model.length > 1
+                model: DisplayText.rates(card.modelData.modes, card.modelData.mode)
+                current: card.modelData.mode
+                onChosen: m => Displays.setMode(card.modelData.name, m)
+            }
+            Txt { visible: sizes.visible; text: "Resolution"; Layout.topMargin: 4 }
+            Chips {
+                id: sizes
+                visible: model.length > 1
+                model: DisplayText.resolutions(card.modelData.modes, card.modelData.mode, 6)
                 current: card.modelData.mode
                 onChosen: m => Displays.setMode(card.modelData.name, m)
             }

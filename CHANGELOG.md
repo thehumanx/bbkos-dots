@@ -2,6 +2,36 @@
 
 What changed for people using bbkOS dots, newest first. Update with `git pull && ./install.sh --no-packages` (see "Update" in the README).
 
+## 2026-12-30
+
+Run the installer after pulling (`git pull && ./install.sh --no-packages`): this version adds files that must be linked and a new user service.
+
+### New
+
+- **Choose how the active window's card stands out.** Settings > bbkOS > Stage mode, "Active card": Outline (as before), Liquid (the card melts into its window in one shape and flows to the next card when you switch), Arrow (a triangle points at the window) or Pull-out (the card slides against the window and shares its border).
+- **`Alt+Tab` shows window previews.** Hold Alt for a strip with a picture of each window or group; Tab steps through it, and letting go or clicking a picture switches. A quick tap still goes straight to the previous window.
+- **Drag a card to another monitor** to move the app there. Drop it on a card of that monitor's rail and the two tile together.
+- **Click the active card to go back** to the previous window; click again to return.
+- **Five terminal prompt styles** that set your command apart from its output: Card, Divider, Pills, Chat and Tag, plus Classic (starship, as before). Settings > Appearance > Terminal, "Prompt style", with switches for the folder, run time, clock and spacing.
+- **Install apps from the menu**, from Arch, Flathub and, with `yay`, the AUR. A real installation has not been tested yet.
+- **Quick preview in Thunar.** Hold the space bar on a file to see it: pictures, video, sound, PDF, text and archive contents. Set the key once with `thunar -q; bbkos-preview --setup`. PDFs need `zathura`.
+- **Scan QR codes** with the webcam or from the screen: "Scan QR code" in the menu. It offers to join a Wi-Fi network or open a link, and copies any other text; nothing opens without a click. Needs `zbar` (`sudo pacman -S zbar`).
+- **Crash alerts.** A notification says when a program crashed or was stopped because memory ran out.
+- **The battery popup shows what the last sleep used.**
+- **Protection when memory runs out.** The installer offers to enable `systemd-oomd`, which stops one runaway app instead of letting the machine freeze.
+
+### Changed
+
+- **Hovering a card brightens it** instead of drawing the same outline as the active one.
+- **New terminals use the Card prompt.** Choose Classic to keep starship.
+- **The battery widget has fixed colours:** blue on the charger, green when full, red at 20 % or less.
+- **Refresh rate has its own choices** in the display popup and on the Displays page.
+- **A rail too long for the screen** scrolls with the wheel or touchpad, no longer by dragging its cards.
+
+### Fixed
+
+- The Launcher page no longer shows an old shortcut after you changed the menu's key.
+
 ## 2026-12-22
 
 Run the installer after pulling (`git pull && ./install.sh --no-packages`): this version adds files that must be linked.

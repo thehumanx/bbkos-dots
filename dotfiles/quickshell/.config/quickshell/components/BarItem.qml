@@ -20,6 +20,9 @@ Item {
     // widget opened what. The widget's own colours are not touched.
     property bool highlighted: false
 
+    // A colour that means something (the battery's state): a plate behind the widget, in every bar mode. Transparent = none.
+    property color tint: "transparent"
+
     readonly property bool isBarItem: true          // BarHit finds its way up to this item by the marker
     readonly property bool vertical: Theme.barVertical
     readonly property bool pill: Theme.barPills === "individual"
@@ -42,13 +45,21 @@ Item {
         border.color: Theme.cardEdge
     }
 
-    Rectangle {                              // active plate: a little wider than the box along the bar when there is no pill
-        readonly property real along: root.pill ? 0 : 6
+    // Plates: a little wider than the box along the bar when there is no pill.
+    component Plate: Rectangle {
+        property real along: root.pill ? 0 : 6
         x: root.vertical ? 0 : -along
         y: root.vertical ? -along : 0
         width: root.width + (root.vertical ? 0 : 2 * along)
         height: root.height + (root.vertical ? 2 * along : 0)
         radius: root.pill ? Theme.pillRadius : Theme.controlRadius
+    }
+    Plate {
+        visible: root.tint.a > 0
+        along: root.pill ? 0 : Math.min(6, Theme.barItemGap / 2)          // always there, so it must not touch the neighbours
+        color: Qt.rgba(root.tint.r, root.tint.g, root.tint.b, 0.45)
+    }
+    Plate {                                  // active
         color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.30)
         opacity: root.highlighted ? 1 : 0
         visible: opacity > 0

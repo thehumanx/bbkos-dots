@@ -75,7 +75,9 @@ Short state notices (charger, sound output, VPN) are not notifications and never
 - **Do not disturb** is a `DND` switch right of the panel title (no counts, no help text on the panel) (`Notifs.dnd`, state file `<shell state dir>/dnd`, so it survives a
   restart). While on: no popup is shown (the popup window is not created, and a live notification is expired at once so it
   does not stay tracked), the notification still enters the history and counts as unread, and `Notifs.soundAllowed` is
-  false. The bar's bell becomes the slashed bell. Critical notifications are not an exception. bbkOS plays no
+  false. The bar's bell becomes the slashed bell. Critical notifications are not an exception.
+  **Answers** are (2026-12-24): a popup that answers something you started this moment, marked by its sender with the hint
+  `x-bbkos-answer` (`Notifs.shows`; today only `bbkos-qr`, which also sends them as transient, so they are not in the history). bbkOS plays no
   notification sound itself today (the daemon is silent); `soundAllowed` is the gate for any sound added later. A sound an
   app makes on its own is not under the shell's control. IPC: `qs ipc call notifications dnd true|false`, and `status`
   reports `dnd`.

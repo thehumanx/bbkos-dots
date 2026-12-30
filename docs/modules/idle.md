@@ -47,6 +47,8 @@ the page on screen (screenshot) with the defaults highlighted.
 **Not verified:** a real idle wait for each step with awake mode off, a reboot (the drop-in starts `bbkos-idle` at login), the
 page's chips clicked with a real pointer.
 
+**Since 2026-12-24** the two sleep commands also run `bbkos-sleep-stats` (battery used while asleep, `panels.md`), in both config files. The lock does not wait for it.
+
 ## Incident (2026-10-24)
 
 The first version of `reload_hypridle` had no guard, so the test suite called the real `systemctl --user restart hypridle` six

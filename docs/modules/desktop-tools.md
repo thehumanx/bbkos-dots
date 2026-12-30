@@ -14,7 +14,7 @@ Applied: 2026-10-18 (Task 7). Script: `scripts/task07-desktop-tools.sh`. Configs
 | `file-roller`, `thunar-archive-plugin`, `bbkos-extract` | `xdg-mime` default `bbkos-extract.desktop` (hidden entry in `dotfiles/xdg-apps`) for zip, tar, tar.gz/xz, gzip, 7z, rar, in `~/.config/mimeapps.list` | Added 2026-12-05. **Double-click extracts** into a new folder named after the archive, next to it (`a.zip` → `a/`, then `a (2)/` if it exists; `.tar.gz` loses both suffixes) with `bsdtar -xf` (no window: File Roller's own "Extraction completed" dialog was dropped on 2026-12-05 because the owner wanted it instant; a damaged archive keeps what came out and says "Extracted with errors" (since 2026-12-22; before, everything was removed); one that gives nothing leaves no folder and says "Extract failed"). A zip that holds one top-level folder gives `a/folder/`. To browse an archive instead: right-click → Open With → File Roller. Thunar's menu also has the plugin's "Extract Here" / "Extract To…" (restart Thunar once to load it). Before 2026-12-05 nothing handled zips and Thunar asked for an app. |
 | `mpv`, `imv`, `zathura`, `zathura-pdf-mupdf` | defaults | Video, images, PDFs. |
 | `playerctl` | binds already in `hyprland.lua` | Media keys. |
-| `ttf-jetbrains-mono-nerd` | system font | Glyphs for starship, hyprlock, Quickshell. |
+| `ttf-jetbrains-mono-nerd` | system font | Glyphs for the fish prompt, hyprlock, Quickshell. |
 
 Hyprland changes (`hyprland.lua`): `Super+L`, `Print`, `Shift+Print`; `misc.force_default_wallpaper = 0`, `disable_hyprland_logo = true`, `background_color = 0xff101014` (no wallpaper daemon until phase 3); `misc.allow_session_lock_restore = true`.
 
@@ -69,6 +69,23 @@ Re-test of the full lid, suspend, hibernate, resume path is pending.
 ## Lock screen editor (`bbkos-lock-test`)
 
 `bbkos-lock-test [SECONDS]` (1-30, default 5) locks for real through `bbkos-lock`, waits, captures `$XDG_RUNTIME_DIR/bbkos-lock-test.png` with `grim`, unlocks with `loginctl unlock-session` and, if the lock is still up, `pkill -USR1 -x hyprlock` (hyprlock's unlock signal; `unlock-session` once did not end a lock started from a backgrounded shell). It prints the capture path. **Account lockout hazard (found 2026-10-19):** ending a lock from outside counts as one failed login for `pam_faillock` (three in ten minutes lock the account: the lock screen, `sudo` and the login all refuse even the right password; three tests in a row did exactly that). So it refuses with exit 3 while `faillock --user $USER` lists any valid failure, and with exit 1 if a lock is already up (it never unlocks a lock it did not start). Check with `faillock --user $USER`; entries expire after about 10 minutes. If the lock never starts it does nothing else (exit 1); if the screen is still locked after both unlocks it says so and exits 1 (type the password). Tests: `tests/theme/test_bbkos_lock_test.py` (fake lock, grim, loginctl) and `test_bbkos_lock.py` (generated config and fallback).
+
+## Quick preview (`bbkos-preview`, 2026-12-24)
+
+Hold Space on a file in Thunar: it shows in a floating window until Space is let go (owner's idea, 2026-12-24; before, Space opened and
+closed it, and with the mouse back over Thunar the second Space opened another one). From the right-click menu it stays until Space or Esc.
+Pictures (Left/Right: the folder's others), video and
+sound in mpv, PDF in zathura, text in vim without any settings (read-only, at most the first 2 MB), an archive's contents, anything else
+its details. It is the custom action "Quick preview" (`uca.xml`), also in the right-click menu. The key is one line in Thunar's own
+`accels.scm`, which Thunar rewrites when it closes, so it is set once: `thunar -q; bbkos-preview --setup`.
+The release goes to whichever window has the focus, so Hyprland watches the key (`bbkos-preview.lua`, `input.keyboard.key`, as Alt+Tab
+does) and runs `bbkos-preview --close`. A tap too short to show anything opens nothing. One preview at a time (a lock the viewer holds).
+Reference: GNOME Sushi. Not used itself: it is made for GNOME Files and brings WebKit. Chosen over drawing files inside the shell: a damaged
+picture can then only close its own window.
+**Verified (2026-12-24):** each kind opens in 0.2 to 0.6 s; in a real Thunar (nested session, picture, text, PDF, video) one preview while the key is held,
+gone after the release with the focus back on Thunar, nothing after a 30 ms tap; the look
+by screenshot. Spaces sent while the rename window or the address bar was open started no preview, but the test could not finish a rename
+or go to a folder, with or without the key. **Not verified:** that a space is typed normally there, the owner's own Thunar with the key, sound files.
 
 ## Undo
 

@@ -3,6 +3,7 @@ import Quickshell
 import "modules/bar"
 import "modules/notifications"
 import "modules/stage"
+import "modules/switcher"
 import "modules/frame"
 import "modules/osd"
 import "modules/toast"
@@ -30,6 +31,7 @@ ShellRoot {
     Clipboard {}
     Panels {}
     Stage {}
+    Switcher {}
     ScreenFrame {}
     CaptivePortal {}
     BatteryAlerts {}

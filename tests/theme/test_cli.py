@@ -227,7 +227,7 @@ class CliTest(unittest.TestCase):
         r = self.ok(c.run("apply"))
         self.assertEqual(r.stderr, "")
         self.assertFalse(c.hypr_log.exists())
-        for name in ("colors.json", "hypr-theme.lua", "hypridle.conf", "hyprlock.conf", "kitty-theme.conf"):
+        for name in ("colors.json", "hypr-theme.lua", "hypridle.conf", "hyprlock.conf", "kitty-theme.conf", "prompt.fish"):
             self.assertTrue((c.state / name).is_file())
 
     def test_cli_reload_runs_fake_hyprctl_and_signals_fake_kitty(self):
@@ -255,7 +255,7 @@ class CliTest(unittest.TestCase):
         self.assertFalse(c.hypr_log.exists())
         self.assertEqual(c.settings.read_bytes(), before)
         self.assertEqual(sorted(p.name for p in out.iterdir()),
-                         ["clipboard.conf", "colors.json", "gtk.css", "hypr-binds.lua", "hypr-theme.lua", "hypridle.conf", "hyprlock.conf", "kitty-theme.conf", "stamp.json"])
+                         ["clipboard.conf", "colors.json", "gtk.css", "hypr-binds.lua", "hypr-theme.lua", "hypridle.conf", "hyprlock.conf", "kitty-theme.conf", "prompt.fish", "stamp.json"])
 
     def test_concurrent_applies_serialise_and_last_wins(self):
         c = Cli(self)
@@ -274,7 +274,7 @@ class CliTest(unittest.TestCase):
         self.assertEqual(c.colors()["shell"]["gap"], 8)
         out = c.base / "expect"
         self.ok(c.run("apply", "--out-dir", str(out)))
-        for name in ("colors.json", "hypr-theme.lua", "hypridle.conf", "hyprlock.conf", "kitty-theme.conf"):
+        for name in ("colors.json", "hypr-theme.lua", "hypridle.conf", "hyprlock.conf", "kitty-theme.conf", "prompt.fish"):
             self.assertEqual((c.state / name).read_bytes(), (out / name).read_bytes(), name)
 
     def test_set_concurrent_different_keys_both_survive(self):
@@ -331,7 +331,7 @@ class CliTest(unittest.TestCase):
         self.assertEqual(bad, [])
         self.assertGreater(reads[0], 50)
         self.assertEqual(sorted(p.name for p in c.state.iterdir()),
-                         ["apply.lock", "clipboard.conf", "colors.json", "gtk.css", "hypr-binds.lua", "hypr-theme.lua", "hypridle.conf", "hyprlock.conf", "kitty-theme.conf", "palette.json", "stamp.json"])
+                         ["apply.lock", "clipboard.conf", "colors.json", "gtk.css", "hypr-binds.lua", "hypr-theme.lua", "hypridle.conf", "hyprlock.conf", "kitty-theme.conf", "palette.json", "prompt.fish", "stamp.json"])
 
     @unittest.skipUnless(shutil.which("matugen") and shutil.which("systemd-run"), "matugen/systemd-run missing")
     def test_real_matugen_end_to_end(self):
@@ -487,7 +487,7 @@ class CliTest(unittest.TestCase):
         self.ok(c.run("apply"))
         r = self.ok(c.run("status"))
         lines = dict(l.split(": ", 1) for l in r.stdout.splitlines())
-        for name in ("colors.json", "hypr-theme.lua", "hypridle.conf", "hyprlock.conf", "kitty-theme.conf"):
+        for name in ("colors.json", "hypr-theme.lua", "hypridle.conf", "hyprlock.conf", "kitty-theme.conf", "prompt.fish"):
             self.assertEqual(lines[name], "yes")
         self.assertEqual(lines["fresh"], "yes")
         self.assertEqual(lines["wallpaper"], "none")
@@ -521,7 +521,7 @@ class CliTest(unittest.TestCase):
         st = json.loads((c.state / "stamp.json").read_text())
         self.assertEqual(set(st), {"settings_sha256", "files", "applied"})
         self.assertEqual(st["settings_sha256"], hashlib.sha256(S.dumps(c.load()).encode()).hexdigest())
-        self.assertEqual(st["files"], ["clipboard.conf", "colors.json", "gtk.css", "hypr-binds.lua", "hypr-theme.lua", "hypridle.conf", "hyprlock.conf", "kitty-theme.conf", "palette.json"])
+        self.assertEqual(st["files"], ["clipboard.conf", "colors.json", "gtk.css", "hypr-binds.lua", "hypr-theme.lua", "hypridle.conf", "hyprlock.conf", "kitty-theme.conf", "palette.json", "prompt.fish"])
         self.assertRegex(st["applied"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|\+00:00)$")
         self.assertEqual([p.name for p in c.state.iterdir() if p.name.endswith(".tmp") or p.name.startswith(".")], [])
 

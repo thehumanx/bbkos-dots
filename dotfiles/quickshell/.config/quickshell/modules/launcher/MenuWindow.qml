@@ -20,6 +20,12 @@ PanelWindow {
     property string armedId: ""                 // a destructive command waiting for its second Enter
     property bool form: false                   // the Create web app form instead of the list
     property bool pinMode: false                // picking an app to pin to the dock: the grid opens at once
+    property bool installMode: false            // searching what can be installed (Launcher.installable)
+    property bool installReady: false           // its list has been read
+    // The query once typing pauses: the install search goes over 19,000 rows, too much for every key.
+    property string settled: ""
+    onQueryChanged: settle.restart()
+    Timer { id: settle; interval: 120; onTriggered: win.settled = win.query }
     property bool grid: false                   // All apps: every app and web app as an icon grid (Tab)
     property var apps: []                       // the grid's items, alphabetical, filtered by the query
     readonly property int columns: 6
@@ -81,7 +87,7 @@ PanelWindow {
                 implicitHeight: 34
 
                 Txt {
-                    text: win.pinMode ? "Pick an app to pin" : "Search apps, commands and settings"
+                    text: win.pinMode ? "Pick an app to pin" : win.installMode ? "Search apps to install" : "Search apps, commands and settings"
                     visible: input.text === ""
                     color: Theme.dim
                     font.pixelSize: Theme.fontSize + 2
@@ -103,7 +109,7 @@ PanelWindow {
                     // Left/Right move through the grid; in the list they move the text cursor as usual.
                     Keys.onLeftPressed: event => { if (win.grid) win.move(-1, 0); else event.accepted = false }
                     Keys.onRightPressed: event => { if (win.grid) win.move(1, 0); else event.accepted = false }
-                    Keys.onTabPressed: win.showGrid(!win.grid)
+                    Keys.onTabPressed: if (!win.installMode) win.showGrid(!win.grid)
                     Keys.onReturnPressed: event => { const it = win.current(); if (it) win.activated(it, (event.modifiers & Qt.ShiftModifier) !== 0) }
                     // Delete with the cursor at the end of the text (where it would delete nothing): uninstall the
                     // highlighted app or web app, after a second Delete. Inside the text it deletes as usual.
@@ -281,6 +287,7 @@ PanelWindow {
             Txt {
                 visible: !win.form
                 text: win.pinMode ? "Enter pin   Arrows move   Esc close"
+                    : win.installMode ? (win.installReady ? "Enter install (a terminal shows what comes along and asks first)   Esc back" : "Reading the package lists…")
                     : win.grid ? "Enter open   Arrows move   Delete uninstall   Tab back to results   Esc close"
                                : "Enter open   Shift+Enter new window   Ctrl+1-9 quick pick   Tab all apps   Esc close"
                 color: Theme.dim

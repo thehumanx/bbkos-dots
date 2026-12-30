@@ -34,7 +34,7 @@ check_theme() {
     if command -v matugen >/dev/null 2>&1; then ok "matugen installed"; else fail "matugen is not installed (pacman -S matugen): wallpaper colours cannot be generated"; fi
 
     # stamp.json is judged by the freshness check below (missing = note: an old state from before the stamp existed)
-    for f in colors.json hypr-binds.lua hypr-theme.lua hyprlock.conf kitty-theme.conf palette.json; do
+    for f in colors.json hypr-binds.lua hypr-theme.lua hyprlock.conf kitty-theme.conf palette.json prompt.fish; do
         [ -f "$state/$f" ] || missing="$missing $f"
     done
     if [ -z "$missing" ]; then ok "generated theme files present in $state"; else fail "generated theme files missing in $state:$missing (run bbkos-theme apply)"; fi
@@ -183,9 +183,12 @@ check_hypr_load
 check_theme
 
 # 4. Session services and Quickshell log (Quickshell is pre-1.0: its API can change between releases).
-for unit in quickshell hypridle cliphist; do
+for unit in quickshell hypridle cliphist bbkos-crash-watch; do
     if systemctl --user is-active --quiet "$unit.service"; then ok "$unit.service active"; else fail "$unit.service is not active"; fi
 done
+# The service can run and watch nothing (it did until 2026-12-24, docs/modules/failure-modes.md): ask it.
+if ! systemctl is-active --quiet systemd-oomd.service; then :      # optional here; its own line below says so
+elif oomctl 2>/dev/null | grep -q "Path: .*/app.slice$"; then ok "systemd-oomd watches the apps"; else fail "systemd-oomd watches no apps: see app.slice.d/10-bbkos-oomd.conf, then systemctl --user daemon-reload"; fi
 # Only this service run: errors from the previous session's logout (compositor gone, clients abort) are not failures here.
 qs_inv=$(systemctl --user show quickshell.service -p InvocationID --value 2>/dev/null)
 qs_errors=$(journalctl --user "_SYSTEMD_INVOCATION_ID=$qs_inv" -p err --no-pager -q 2>/dev/null | wc -l)

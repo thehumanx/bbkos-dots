@@ -4,10 +4,10 @@ A macOS Stage Manager-style way of working (added 2026-10-21), **built on groups
 its own, full size; the other windows of the desktop wait in a rail of small picture cards along one edge. A click on a
 card brings it to the front, and so does a file dragged from another app and held over it ("Drop onto a card"). Drag a
 card onto another card and the two are tiled together as one **group**; a group has one card, and Alt+Tab, the bar and
-the rail treat it as one place. Right-click a group's card to take a window out, or use the launcher's "Take window out of
+the rail treat it as one place. Drag a card onto another monitor and the app moves there (since 2026-12-28). Right-click a group's card to take a window out, or use the launcher's "Take window out of
 group". There is no stage/tiled switch any more: stage is how every desktop works. Every size and look of the rail is on
 bbkOS › Stage mode and bbkOS › Rail and pinned apps. Source: `dotfiles/hypr/.config/hypr/bbkos-groups.lua`,
-`dotfiles/quickshell/.config/quickshell/modules/stage/{Stage,StageCard,StillImage,GroupMenu}.qml` and `Groups.js`,
+`dotfiles/quickshell/.config/quickshell/modules/stage/{Stage,StageCard,StillImage,GroupMenu,DropOutline}.qml` and `Groups.js`,
 `modules/bar/Desktops.js`, `modules/settings/{PageStage,PageRail}.qml`, `bbkos_theme/{settings,render,keybinds}.py`.
 Design: `docs/specs/2026-12-22-stage-groups-design.md`.
 
@@ -28,7 +28,7 @@ Since 2026-10-30 the rail can also hold a grid of pinned apps above the cards an
   50 ms later); Hyprland removes the empty workspace by itself.
 - **Merge, take out, ungroup** are Lua functions the rail and the launcher call through `hyprctl eval`:
   `bbkos_group_merge(src, dst)` moves every window of `src` (floating ones too) to `dst` and shows `dst`; `bbkos_group_take_out(address)`
-  moves one window to a new group of its desktop and shows it (with `stay`, the view stays); `bbkos_group_move_window(address, dst)` moves one window into another group of its desktop, the view stays; `bbkos_group_ungroup(name)` keeps the group's most
+  moves one window to a new group of its desktop and shows it (with `stay`, the view stays); `bbkos_group_move_window(address, dst)` moves one window into another group of its desktop, the view stays; `bbkos_group_to_monitor(address, home, dst)` moves one to the monitor under the pointer ("Drag to another monitor"); `bbkos_group_ungroup(name)` keeps the group's most
   recently focused window and gives every other one its own group, the view stays.
 - **Desktops** (`bbkos_group_go(n)`): the bar lists desktops, not groups (`Desktops.js`); a click on desktop N shows its
   last-shown group, kept in `$XDG_RUNTIME_DIR/bbkos-groups.state` (a Lua global would be lost at `hyprctl reload`).
@@ -39,7 +39,8 @@ Since 2026-10-30 the rail can also hold a grid of pinned apps above the cards an
   found; one guess, not proven: the layout change from `monocle` to `dwindle` in the same reload); removing the state file
   and `hyprctl reload` split them. After a boot no windows exist at load, so this only matters when switching over.
 - **Keys** (no new shortcuts): Alt+Tab steps one group at a time on the desktop, most recent first (`keybinds.py`,
-  `BBKOS_GROUPS_LIB.views`; two tiled terminals in one group are one step). `Super`+arrows are plain directional focus
+  `BBKOS_GROUPS_LIB.views`; two tiled terminals in one group are one step); while Alt is held a strip of pictures shows
+  the groups, and the switch comes on release or a click (2026-12-24, `keybindings.md`). `Super`+arrows are plain directional focus
   again. Super+scroll and Super+Tab / Super+Shift+Tab step to the next or previous desktop's last group
   (`bbkos_group_step`); Hyprland's own `e+1` would land in an unrelated named group (measured). Super+N and Super+Shift+N
   are unchanged. Each falls back to the old Hyprland action when `bbkos-groups.lua` is not loaded.
@@ -69,7 +70,7 @@ Since 2026-10-30 the rail can also hold a grid of pinned apps above the cards an
 ## Rail
 
 - **One Quickshell `PanelWindow` per screen** (`Stage.qml`, layer `Top`, namespace `bbkos-stage`). It lists every group
-  of the desktop in front, one card per group, the group on screen included and outlined in the accent (owner,
+  of the desktop in front, one card per group, the group on screen included and marked (`activeStyle`, "Active card"; until 2026-12-30 always an accent outline) (owner,
   2026-12-22: "show the active window on the rails as well"; `Groups.js`, `groupsOf(workspaces, front, order, kept)`).
   Order `opened` (the owner's): the card order `bbkos-groups.lua` keeps per desktop in its state file (`order 1 1 1-3
   1-2`), read with a `FileView`: a new group goes last, a window dragged onto a card joins that card's place, and one
@@ -89,10 +90,11 @@ Since 2026-10-30 the rail can also hold a grid of pinned apps above the cards an
   (`StageCard.pictureToken`): the capture (`hyprland-toplevel-export-v1`, `live: false`) returns the window's last drawn
   frame and asks it for one new one. There is no timer, so the front card shows the group as it was when it came forward.
 - **Drag a single-window card** (past 8 px a small copy of its icon follows the pointer): released on another card, it
-  joins that group; released outside the rail (on the screen), it joins the group in front.
+  joins that group; released outside the rail (on the screen), it joins the group in front; released on another monitor, it
+  moves there ("Drag to another monitor").
 - **A group card's rows** each act on their own window: a click brings the group forward with that window focused; a drag
   onto another card moves that window into that group (`bbkos_group_move_window`), onto the screen into the group in
-  front, and anywhere else on the rail gives it a group of its own (`bbkos_group_take_out(address, true)`); the view
+  front, onto another monitor to a group of its own there, and anywhere else on the rail gives it a group of its own (`bbkos_group_take_out(address, true)`); the view
   stays. A whole group is not dragged as one; "Ungroup all" in the menu splits it. Files dragged from another
   app still spring-load cards (`SpringDrop.qml` ignores a dragged card).
 - **Right-click a group's card** (`GroupMenu.qml`, a `PopupWindow` beside the card): "Take out: <app>" per window and
@@ -112,7 +114,7 @@ Since 2026-10-30 the rail can also hold a grid of pinned apps above the cards an
   Live: the switch-over split 8 windows into 8 groups, `grim` showed two group cards with pictures on desktop 2, and
   `bbkos-keybinds apply` kept the groups. **Not verified:** a real mouse drag and right-click, a real Alt+Tab or
   Super+scroll press, the launcher command run by hand, the flash when a new window moves to its group with animations on,
-  a swipe, a second monitor, a real boot.
+  a swipe, a real boot.
 
 ## History
 - 2026-10-21 to 2026-12-22 the mode was Hyprland's `monocle` layout, switchable per workspace (`stage.enabled`,
@@ -140,10 +142,37 @@ Since 2026-10-30 the rail can also hold a grid of pinned apps above the cards an
 | `order` | recent, opened: by the most recent focus, or the open order `bbkos-groups.lua` keeps ("Rail") | recent (the owner's: opened, 2026-12-22) |
 | `showWithOneWindow` | on/off | off |
 | `reserveSpace` | on/off | on |
-| `animations` | on/off (card hover grow) | on |
+| `animations` | on/off (card hover grow, the active card's motion) | on |
+| `activeStyle` | outline, liquid, arrow, pullout: how the card in front is marked ("Active card") | outline |
 
 `bbkos-theme set stage.railWidth 180`, `bbkos-theme reset stage`; each card of bbkOS › Stage mode and bbkOS › Rail and
 pinned apps has "Reset these". The CLI and the settings page use the same keys.
+
+## Active card (2026-12-30)
+
+Owner: "that white outline is an indicator for the active window but it gets lost sometime". Hovering gave any card the same
+outline, and the monochrome accent is white like many pictures. Ten looks were mocked up; the owner picked the liquid one and
+asked for four more to switch between (`stage.activeStyle`, bbkOS › Stage mode › Cards; spec
+`docs/specs/2026-12-30-active-card-styles-design.md`). Hovering now only brightens a card, in every style.
+
+- **Liquid:** the card and the window are one shape with round necks and the window's border around it. On a switch the bulge
+  lets go, ripples along the window's edge, its front end ahead of its back end, and melts in at the new card (0.21 s; 0.48 s at first, which the owner found slow).
+- **Arrow:** a triangle on the window's edge glides to the card. **Pull-out:** the card slides against the window, over its
+  border, and carries that border on its three outer sides. A filled title strip and a larger active card were built too and
+  removed the same day (owner).
+- **Where it is drawn.** `ActiveMark.qml` draws what lies between card and window, `StageCard.qml` the rest. For liquid, arrow
+  and pull-out the rail's window is wider than the space it reserves (`reach`), to a whole number of physical pixels: at 108 px
+  the compositor resampled it and a line showed at the join. That part takes no clicks.
+- **The melt** (`shaders/melt.frag`): the smooth minimum of two rounded boxes, the technique of
+  [Caelestia's](https://github.com/caelestia-dots/shell) Blobs plugin, written anew. After a change to a `.frag`, run
+  `scripts/build-shaders.sh` (qt6-shadertools) and commit the `.qsb`.
+- **The join's colour** is the window's outermost row of pixels, from a still, stretched over the bulge; the median of five
+  samples keeps a letter at the edge from streaking. Titles on it are dark or light by that colour (`shaders/ink.frag`). The
+  still is taken on a switch or a resize, again 400 ms later, and at most every 3 s when the window's title changes; no timer runs otherwise.
+- **Which window:** the one along the rail's edge beside most of the card, or the maximised one (`RailGeometry.joinWindow`).
+- **Limits.** After scrolling or an app theme change the join keeps the old colour until the next still. A window moved within
+  a tiled group is noticed at the next Hyprland event. A card scrolled off the rail has no mark, and the rail does not scroll
+  to it. A rail that reserves no space lies over the windows, so nothing joins: liquid only outlines the card.
 
 ## Prior art
 
@@ -174,6 +203,43 @@ its calls were run through `hyprctl eval`), a second monitor, windows that are f
 - The pictures are not live; a card shows its window as it was when its group left the front.
 - The front window is resized when the rail appears (one window to two) or goes away, as on macOS.
 - A card removed from the rail disappears at once (no exit animation).
+
+## A click on the window in use goes back (2026-12-24)
+
+Owner: "on vivalidi, if we click on the open tab it takes to the last opened tab ... i want similar feature for my open windows".
+A click on the card (or the group row) of the window that has the focus goes to the previous window of the desktop, the same
+step as an Alt+Tab tap (`bbkos_cycle(1)`, `bbkos_cycle_end()`; `keybindings.md`), so clicking on goes to and fro. Hyprland's live active
+window decides, not the rail's copy. Any other row of the group in front is focused as before. Only card clicks do this
+(`Stage.clickWindow`): a pinned app's tile and a file held over a card still just focus. With no Alt+Tab bind there is no window
+order, and the click does nothing, as before. Test hook: `qs ipc call stage click ADDRESS`.
+
+## Drag to another monitor (2026-12-28)
+
+Owner: "click and drag the window card from the rails into a new monitor and move the app". Design:
+`docs/specs/2026-12-28-rail-drag-to-monitor-design.md`.
+
+- **On the other screen**, a card's window (or one row of a group card) moves to the desktop shown there, as a group of its own
+  in front with the focus and the last card. An empty desktop's own workspace is used. The owner chose this over tiling it
+  with the window in front there.
+- **On a card of the other screen's rail**, it is tiled into that group. A card that closed meanwhile counts as the screen.
+- **What it leaves:** the desktop's most recent other group comes forward, or the desktop is left empty. The last tiled window of
+  a group takes the group's floating windows along, as a merge does, but not pinned ones (camera overlay, picture-in-picture).
+- **Guards:** under a fullscreen window the rail there cannot be seen, so its cards do not count; a group counts only on the
+  monitor it is on (after a replug a desktop's groups can be on two).
+- **A rail long enough to scroll** no longer takes a card's drag (`preventStealing` on both `MouseArea`s): it scrolls with the
+  wheel or touchpad, or by dragging beside the cards. Pinned by a test of the source only, not with a real pointer.
+- **Known limit:** the switch does not use the groups' cross-fade; it keeps the theme's workspace animation.
+- **While dragging**, `DropOutline.qml` draws an accent outline and the app's icon on that screen (layer `bbkos-drop`, no input).
+- **How:** on release outside the rail, `Stage.dropOutside` calls `bbkos_group_to_monitor`, which asks Hyprland for the monitor
+  under the pointer (`hl.get_monitor_at_cursor`) and answers false on the rail's own; then the old action runs. A new workspace
+  is made on the monitor in focus (measured), so the target is focused first, with `cursor.no_warps` on for these focus calls.
+- **Test hooks:** `qs ipc call stage dragover X Y APPID`, `stage dragend`, `stage drop ADDRESS X Y` (global logical pixels; for
+  `drop` move the pointer there first); `stage status` has `dropScreen` and, per screen, `cardRects`.
+- **Verified (2026-12-28):** the moves in a nested Hyprland with two monitors (`MonitorDropTest`) and through the test shell's
+  rail; live, `grim` of the outline on `HDMI-A-1` above `eDP-1`, and the computed card places against a screenshot with the
+  rail on each of the four edges. **Owner, 2026-12-28, after
+  being asked to try real drags:** "looks good". **Not checked one by one:** a drag from a rail long enough to scroll, a drop
+  over a fullscreen window, a replugged monitor, a finger on the touchscreen.
 
 ## Cursor on rail clicks (2026-10-21)
 

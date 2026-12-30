@@ -2,6 +2,7 @@
 closes them without an error (layer 2). The test shell shares the live D-Bus session, so it is not the notification
 daemon and notify-send is a stub: the in-place replace (-r) and the popup closing were checked on the live shell
 (docs/modules/panels.md, "Battery alerts")."""
+import json
 import time
 import unittest
 
@@ -40,6 +41,24 @@ class BatteryAlertTest(unittest.TestCase):
         self.shell.ipc("battery", "simulate", "15")           # re-armed by the charger: warns again
         time.sleep(0.5)
         self.assertEqual(len(self.sent()), 3, self.sent())
+
+    def test_last_sleep_shows_in_the_popup(self):
+        f = self.shell.home / ".local/state/bbkos/sleep.json"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        for last, text in (({"seconds": 32700, "percent": 3.2, "charged": False}, "3.2% in 9 h 5 min"),
+                           ({"seconds": 1800, "percent": None, "charged": True}, "On the charger, 30 min")):
+            f.write_text(json.dumps({"last": last, "history": [last]}))
+            self.shell.ipc("panel", "toggle", "battery")           # the popup reads the file when it opens
+            time.sleep(0.8)
+            self.assertEqual(json.loads(self.shell.ipc("battery", "status"))["lastSleep"], text)
+            self.shell.ipc("panel", "toggle", "battery")
+            time.sleep(0.5)
+
+    def test_preview_colours_the_bar_for_a_moment(self):
+        self.shell.ipc("battery", "preview", "low")
+        self.assertEqual(json.loads(self.shell.ipc("battery", "status"))["tone"], "low")
+        time.sleep(3.6)
+        self.assertNotEqual(json.loads(self.shell.ipc("battery", "status"))["tone"], "low")
 
     def test_zz_no_new_errors(self):
         self.assertEqual(harness.unexpected_warnings(self.shell.log()), [])

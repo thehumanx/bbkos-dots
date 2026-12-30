@@ -69,11 +69,12 @@ Scope {
         target: "battery"
         function simulate(percent: int): void { root.evaluate(percent, true) }
         function simulateCharger(): void { root.evaluate(Power.percent, false) }     // as plugging in: the warning goes
+        function preview(tone: string): void { Power.tonePreview = tone }              // charging | full | low: the bar's colour, for 3 s
         function status(): string {
-            return JSON.stringify({ percent: Power.percent, discharging: Power.discharging, watts: Power.watts, health: Power.healthPercent,
+            return JSON.stringify({ tone: Power.tone, percent: Power.percent, discharging: Power.discharging, watts: Power.watts, health: Power.healthPercent,
                                     secondsLeft: Power.secondsLeft, charging: Power.charging, pluggedIn: Power.pluggedIn, profile: Power.profile,
                                     screenBoot: ScreenTime.bootSeconds, screenUnplug: ScreenTime.unplugSeconds,
-                                    uptime: ScreenTime.uptimeSeconds, sinceCharger: ScreenTime.chargerSeconds })
+                                    uptime: ScreenTime.uptimeSeconds, sinceCharger: ScreenTime.chargerSeconds, lastSleep: Power.lastSleep })
         }
     }
 }

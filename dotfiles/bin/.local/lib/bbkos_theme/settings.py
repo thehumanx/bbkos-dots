@@ -79,10 +79,13 @@ _AVATAR_PATH = re.compile(r"^/[^#\x00-\x1f]*/avatar-[0-9a-f]{12}\.(png|jpg|jpeg|
 STAGE_POSITIONS = ("left", "right", "top", "bottom")
 STAGE_ALIGNS = ("start", "centre", "end")
 STAGE_ORDERS = ("recent", "opened")
+# How the card of the group in front is marked (modules/stage/ActiveMark.qml and StageCard.qml, docs/modules/stage.md).
+STAGE_ACTIVE_STYLES = ("outline", "liquid", "arrow", "pullout")
 STAGE_DEFAULTS = {
     "railPosition": "left", "railWidth": 150, "railPadding": 12, "railOpacity": 0.0,
     "cardHeight": 100, "cardGap": 12, "cardRadius": 10, "showTitle": True, "showIcon": True,
     "order": "recent", "showWithOneWindow": False, "reserveSpace": True, "animations": True,
+    "activeStyle": "outline",
     # Pinned apps (modules/stage/Dock.qml, docs/modules/dock.md): a grid of app tiles at the top of the rail, shown on every
     # workspace, not only stage ones. Grid mode switches it on (GRID_OVERRIDES). dockApps are desktop-file ids, set from the rail.
     "dock": False, "dockApps": [],
@@ -207,6 +210,12 @@ PRIVACY_DEFAULTS = {"mic": True, "camera": True, "screen": True}
 # break is the screen off or locked for five minutes, or the laptop asleep (components/ScreenBreak.js, services/ScreenTime.qml).
 WELLBEING_DEFAULTS = {"breakEvery": 0}
 
+# The fish prompt (~/.config/fish/bbkos-prompt.fish draws it, docs/modules/fish.md): how a command is set apart from its
+# output. classic = starship; the switches do not apply to it.
+PROMPT_STYLES = ("card", "divider", "pills", "chat", "tag", "classic")
+TERMINAL_DEFAULTS = {"fontSize": 11, "padding": 0, "opacity": 1.0, "promptStyle": "card", "promptPath": True,
+                     "promptDuration": True, "promptClock": True, "promptSpacing": True}
+
 DEFAULTS = {
     "version": VERSION,
     "wallpaper": {"path": "", "fit": "cover"},
@@ -237,7 +246,7 @@ DEFAULTS = {
     "stage": dict(STAGE_DEFAULTS),
     "capture": dict(CAPTURE_DEFAULTS),
     "camera": dict(CAMERA_DEFAULTS),
-    "terminal": {"fontSize": 11, "padding": 0, "opacity": 1.0},
+    "terminal": dict(TERMINAL_DEFAULTS),
     "lock": dict(LOCK_DEFAULTS),
     "profile": {"name": ""},                                 # About page: the name shown on the profile card ("" = the account's full name, else the user name)
     "calendar": {**CALENDAR_DEFAULTS, "zones": []},          # a fresh list: dict() would share the default one
@@ -352,6 +361,11 @@ RANGES = {
     "terminal.fontSize": ("int", 8, 20, 1),
     "terminal.padding": ("int", 0, 24, 1),
     "terminal.opacity": ("float", 0.6, 1.0),
+    "terminal.promptStyle": ("enum", PROMPT_STYLES),
+    "terminal.promptPath": ("bool",),
+    "terminal.promptDuration": ("bool",),
+    "terminal.promptClock": ("bool",),
+    "terminal.promptSpacing": ("bool",),
     "capture.autosave": ("bool",),
     "capture.preview": ("bool",),
     "capture.directory": ("str",),
@@ -389,6 +403,7 @@ RANGES = {
     "stage.showWithOneWindow": ("bool",),
     "stage.reserveSpace": ("bool",),
     "stage.animations": ("bool",),
+    "stage.activeStyle": ("enum", STAGE_ACTIVE_STYLES),
     "stage.dock": ("bool",),
     "stage.dockApps": ("applist",),
     "stage.recentFiles": ("bool",),

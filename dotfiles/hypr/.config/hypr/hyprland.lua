@@ -363,7 +363,7 @@ hl.layer_rule({
 -- keyboard many times a day, so they appear at once, like Raycast (docs/modules/motion.md).
 hl.layer_rule({
     name = "bbkos-instant-layers",
-    match = { namespace = "^(bbkos-panel|bbkos-picker)$" },
+    match = { namespace = "^(bbkos-panel|bbkos-picker|bbkos-switcher)$" },
     no_anim = true,
     animation = "none",
 })
@@ -387,6 +387,34 @@ hl.window_rule({
     match = { class = "^bbkos-camera-preview$" },
     float = true,
     no_shadow = true,
+})
+
+-- Quick preview (bbkos-preview, the space bar in Thunar, docs/modules/desktop-tools.md): floating, in the middle, and closed
+-- when the space bar is let go (bbkos-preview.lua). Without that file it stays until Space or Esc.
+do
+    local ok, err = pcall(dofile, (os.getenv("HOME") or "") .. "/.config/hypr/bbkos-preview.lua")
+    if not ok then bbkos_load_errors[#bbkos_load_errors + 1] = "bbkos-preview.lua: " .. tostring(err) end
+end
+hl.window_rule({
+    name  = "bbkos-preview",
+    match = { class = "^bbkos-preview$" },
+    float = true,
+    center = true,
+})
+hl.window_rule({                             -- a PDF: zathura has no option for its window class
+    name  = "bbkos-preview-pdf",
+    match = { class = "^org.pwmt.zathura$", title = ".*/bbkos-preview/doc/.*" },
+    float = true,
+    size  = "900 940",
+    center = true,
+})
+
+-- The QR scanner's camera window (bbkos-qr camera, docs/modules/qr.md): floating, in the middle.
+hl.window_rule({
+    name  = "bbkos-qr",
+    match = { class = "^bbkos-qr$" },
+    float = true,
+    center = true,
 })
 
 -- The About window (bbkos-about-window: fastfetch with the branding logo, docs/modules/branding.md): floating, fixed size.

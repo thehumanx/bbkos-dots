@@ -180,7 +180,7 @@ fi
 step "User services"
 if [ $DRY = 0 ] && [ $SERVICES = 1 ]; then
     systemctl --user daemon-reload
-    units=(quickshell.service cliphist.service hypridle.service)
+    units=(quickshell.service cliphist.service hypridle.service bbkos-crash-watch.service)
     [ "$HW_WEBCAM" = 1 ] && units+=(bbkos-camera.service)
     for u in "${units[@]}"; do
         systemctl --user enable "$u" >/dev/null 2>&1 && info "enabled $u" || warn "could not enable $u (hypridle needs its package installed)"
@@ -200,6 +200,7 @@ if systemctl is-active NetworkManager >/dev/null 2>&1; then info "NetworkManager
 elif systemctl is-active iwd systemd-networkd >/dev/null 2>&1; then warn "iwd/systemd-networkd is running; the Wi-Fi panel needs NetworkManager. Not touching your network stack."
 else svc NetworkManager.service 1 "the Wi-Fi panel and bbkos-network use it"; fi
 svc bluetooth.service "$HW_BLUETOOTH" "the Bluetooth panel"
+svc systemd-oomd.service 1 "stops one runaway app instead of letting the machine freeze when memory runs out"
 if systemctl is-enabled tlp auto-cpufreq >/dev/null 2>&1; then warn "tlp/auto-cpufreq is enabled: skipping power-profiles-daemon (they conflict)"
 else svc power-profiles-daemon.service "$HW_LAPTOP" "power profiles in the bar and settings"; fi
 if [ "$HW_LAPTOP" = 1 ] && ask "Install the power and lid helpers (root helpers, sudoers rule for exactly one file each)?" y; then

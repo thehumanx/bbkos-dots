@@ -30,7 +30,8 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual((w["shadowEnabled"], w["shadowRange"], w["blurEnabled"],
                           w["blurSize"], w["blurPasses"], w["animations"]),
                          (True, 4, True, 3, 1, True))
-        self.assertEqual(d["terminal"], {"fontSize": 11, "padding": 0, "opacity": 1.0})
+        self.assertEqual(d["terminal"], {"fontSize": 11, "padding": 0, "opacity": 1.0, "promptStyle": "card", "promptPath": True,
+                                         "promptDuration": True, "promptClock": True, "promptSpacing": True})
 
     def test_touchpad_defaults_match_hyprland_defaults(self):
         tp = S.DEFAULTS["touchpad"]
@@ -59,6 +60,15 @@ class SettingsTest(unittest.TestCase):
         st = S.DEFAULTS["stage"]
         self.assertEqual((st["railPosition"], st["railWidth"], st["reserveSpace"]), ("left", 150, True))
         self.assertEqual(set(st), {k.split(".")[1] for k in S.RANGES if k.startswith("stage.")})
+
+    def test_stage_active_style(self):
+        self.assertEqual(S.DEFAULTS["stage"]["activeStyle"], "outline")
+        for style in ("outline", "liquid", "arrow", "pullout"):
+            out, warns = S.validate({"version": 1, "stage": {"activeStyle": style}})
+            self.assertEqual((out["stage"]["activeStyle"], warns), (style, []))
+        for gone in ("glow", "caption", "size"):                 # the last two existed for a few hours on 2026-12-30
+            out, warns = S.validate({"version": 1, "stage": {"activeStyle": gone}})
+            self.assertEqual((out["stage"]["activeStyle"], len(warns)), ("outline", 1))
 
     def test_stage_values_are_clamped_and_enums_checked(self):
         out, warns = S.validate({"version": 1, "stage": {"railWidth": 9999, "railPosition": "up", "railOpacity": 3}})

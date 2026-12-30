@@ -13,7 +13,7 @@ Scope {
         target: "notifications"
         function status(): string {
             return JSON.stringify({
-                tracked: Notifs.count, dnd: Notifs.dnd, unread: Notifs.unread, history: Notifs.history.length, cap: Notifs.cap,
+                tracked: Notifs.count, popups: Notifs.popups, dnd: Notifs.dnd, unread: Notifs.unread, history: Notifs.history.length, cap: Notifs.cap,
                 entries: Notifs.history.map(e => ({ key: e.key, notifId: e.notifId, app: e.appName,
                                                     summary: e.summary, read: e.read, urgency: e.urgency, time: e.time }))
             })
@@ -27,7 +27,7 @@ Scope {
     }
 
     LazyLoader {
-        active: Notifs.count > 0 && !Notifs.dnd    // do not disturb: history only, no popup
+        active: Notifs.popups > 0    // do not disturb: history only, no popup, except answers (Notifs.shows)
 
         PanelWindow {
             id: win
@@ -76,7 +76,7 @@ Scope {
                 Repeater {
                     model: Notifs.server.trackedNotifications
                     // Show only the newest few (notifications.maxPopups, 5): an app spamming notifications must not cover the screen.
-                    delegate: NotificationCard { visible: index >= Notifs.count - (Notifs.cfg.maxPopups ?? 5); popupAtLeft: win.atLeft }
+                    delegate: NotificationCard { visible: Notifs.shows(modelData) && index >= Notifs.count - (Notifs.cfg.maxPopups ?? 5); popupAtLeft: win.atLeft }
                 }
             }
         }

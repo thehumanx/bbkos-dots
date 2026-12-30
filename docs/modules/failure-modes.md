@@ -15,7 +15,7 @@ Status: **done** = applied and tested; **partly** = applied, part untested; **pe
 | Quickshell cannot start (config error after an update): no bar, notification daemon, launcher or polkit agent | `OnFailure=` was empty | `OnFailure=bbkos-shell-failed.service` shows a banner through `hyprctl notify` (needs no Quickshell); start limit 5 in 60 s | **done**: a failing unit triggered the banner |
 | An app floods notifications | no cap | Live popups: newest 5 cards only. History: newest 100 entries (the default of `notifications.historySize`) (the unread count follows the cap). | **partly**: 8 sent, 5 live cards shown; the history cap was not exercised to 100 |
 | Terminals (your Claude sessions) and the file manager started with `Super+Q` / `Super+E` live in the compositor's cgroup: they die with it, and oomd could pick that cgroup as the victim | `kitty` cgroup was `wayland-wm@hyprland.desktop.service` | Binds use `uwsm app --` (own scope, about 120 ms per launch, no lingering wrapper process) | **done**: new terminal in `app-Hyprland-kitty-….scope`; windows opened before the change stay where they are until reopened |
-| systemd-oomd (enabled by `task14`) kills the session instead of one app | candidate cgroups are all under `user@1000.service` | Pressure-based only (50 % for 20 s) on the user manager, no swap-based kill; `session.slice`, the compositor and `quickshell.service` carry `user.oomd_avoid=1` (verified on the cgroups). Apps are separate scopes under `app.slice` | **done**: `task14` applied (oomd monitors `user@1000.service` at 50 % for 20 s, no swap monitoring). A throwaway hog in a capped scope (10 % limit) was killed by oomd after 24 s ("Marked ... for killing due to memory pressure"); only that unit died, the session was untouched. The real 50 % threshold against a real large app is untested |
+| systemd-oomd (enabled by `task14`) kills the session instead of one app | candidate cgroups are all under `user@1000.service` | Pressure-based only (50 % for 20 s) on the user manager, no swap-based kill; `session.slice`, the compositor and `quickshell.service` carry `user.oomd_avoid=1` (verified on the cgroups). Apps are separate scopes under `app.slice` | **done**: `task14` applied (oomd monitors `user@1000.service` at 50 % for 20 s, no swap monitoring). A throwaway hog in a capped scope (10 % limit) was killed by oomd after 24 s ("Marked ... for killing due to memory pressure"); only that unit died, the session was untouched. The real 50 % threshold against a real large app is untested. **Update 2026-12-24:** `oomctl` listed nothing as watched, although `user@1000.service` still had the setting (systemd 262; when and why it stopped was not found). The same setting on the user's `app.slice` is picked up at once, so it is there now (`dotfiles/systemd-user/.../app.slice.d/10-bbkos-oomd.conf`, no root); only apps can be chosen, not the session. `bbkos-check` asks `oomctl` |
 | Hyprland itself crashes | inherent | nothing can keep apps alive; `bbkos-check` reports coredumps | **open** (inherent) |
 
 ## Power, sleep and battery
@@ -28,6 +28,17 @@ Status: **done** = applied and tested; **partly** = applied, part untested; **pe
 | Out of memory: a runaway Gradle/browser freezes the machine in swap | `systemd-oomd` was disabled and no earlyoom was installed | Enabled with pressure-based kills only; see the oomd row above | **done**: decided by the owner (2026-10-18) and applied by `task14`; no earlyoom was added |
 | Wi-Fi after resume | iwlwifi logs "Not valid error log pointer" at every boot and resume | Benign driver re-init: link back in 4-9 s after wake, power save already on | **done** (observed) |
 | Bluetooth earbuds after resume | no earbuds paired yet | Bluetooth popup marks newly paired devices trusted so they reconnect | **open**: test when paired |
+
+## Tidy limits (2026-12-24)
+
+Owner's picks from CachyOS's settings, `scripts/task19-tidy.sh` (root, `--undo`):
+
+| What | Before | Now | Note |
+|---|---|---|---|
+| Crash files (`/var/lib/systemd/coredump`) | 2 weeks, 3.9 GB | 3 days | older crashes keep their log entry, not the file |
+| System log | 653 MB (limit 4 GB) | 200 MB | owner's number; CachyOS uses 50 MB |
+| Wait for a program that does not stop | 90 s | 10 s | shutdown, log out, `systemctl stop`; a program that needs longer to save is cut off. Units with their own time keep it |
+| USB copies | gigabytes wait in memory | 16 MB | a copy takes as long as it says, ejecting is quick |
 
 ## Network and privacy (cafe use)
 

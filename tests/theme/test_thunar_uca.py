@@ -53,7 +53,7 @@ class UcaFile(unittest.TestCase):
     def test_unique_ids(self):
         ids = [a.findtext("unique-id") for a in ET.parse(UCA).getroot().findall("action")]
         self.assertEqual(len(ids), len(set(ids)))
-        self.assertEqual(len(ids), 2)
+        self.assertEqual(len(ids), 3)
 
     def test_new_action_shape(self):
         a = action("Set as wallpaper")

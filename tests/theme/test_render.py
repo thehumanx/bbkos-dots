@@ -441,6 +441,16 @@ class KittyTest(unittest.TestCase):
         self.assertEqual(kv["background_opacity"], "0.85")
 
 
+class PromptTest(unittest.TestCase):
+    def test_prompt_fish_has_the_style_the_switches_and_the_line_colour(self):
+        s = make_settings()
+        s["terminal"].update(promptStyle="chat", promptClock=False)
+        t = render.tokens(make_palette("dark"), s)
+        self.assertEqual(render.render_prompt_fish(t, s).splitlines()[1:], [
+            "set -g __bbkos_p_style chat", "set -g __bbkos_p_path 1", "set -g __bbkos_p_duration 1",
+            "set -g __bbkos_p_clock 0", "set -g __bbkos_p_spacing 1", f"set -g __bbkos_p_line {contrast.blend(t['bg'], t['fg'], 0.37)[1:]}"])
+
+
 class SnapshotTest(unittest.TestCase):
     def check(self, name, text):
         p = FIX / name

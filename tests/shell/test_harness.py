@@ -1,5 +1,7 @@
-"""The harness's own pure parts, without a compositor (runs everywhere): the `with` form of TestShell and the bar
-check's desktop colour."""
+"""The harness's own pure parts, without a compositor (runs everywhere): the `with` form of TestShell, the
+stopping of processes and the bar check's desktop colour."""
+import subprocess
+import time
 import unittest
 from unittest import mock
 
@@ -24,6 +26,32 @@ class WithTest(unittest.TestCase):
                 with TestShell():
                     raise ValueError("a failing test")
             stop.assert_called_once()
+
+
+class KillTest(unittest.TestCase):
+    """A child that has exited stays a zombie, which still answers signal 0, until it is reaped: the wait must notice."""
+
+    def seconds(self, kill, *cmd):
+        p = subprocess.Popen(cmd, start_new_session=True, stdout=subprocess.PIPE)
+        self.addCleanup(p.stdout.close)
+        p.stdout.readline()                                # the child is ready (its trap is set)
+        t = time.monotonic()
+        kill(p.pid)
+        t = time.monotonic() - t
+        p.wait(timeout=1)
+        return t
+
+    def test_an_exited_child_is_not_waited_for(self):
+        for kill in (harness._kill, harness._kill_group):
+            with self.subTest(kill=kill.__name__):
+                self.assertLess(self.seconds(kill, "sh", "-c", "echo; exec sleep 60"), 1)
+
+    def test_a_child_that_ignores_term_is_still_killed_after_the_wait(self):
+        for kill in (harness._kill, harness._kill_group):
+            with self.subTest(kill=kill.__name__):
+                t = self.seconds(lambda pid: kill(pid, 0.5), "sh", "-c", "trap '' TERM; echo; while :; do sleep 0.1; done")
+                self.assertGreater(t, 0.4)
+                self.assertLess(t, 1.5)
 
 
 def image(w, h, base, blocks=()):

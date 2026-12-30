@@ -6,6 +6,7 @@ import qs
 import qs.services
 import "Rank.js" as Rank
 import "Commands.js" as Commands
+import "Install.js" as Install
 
 // The bbkOS menu (docs/modules/menu.md): one search for apps, web apps, bbkOS commands, settings pages, a calculator
 // and a web search, ranked like Raycast's root search (Rank.js) and learning from what is opened. The same key and
@@ -70,7 +71,34 @@ Scope {
             }
         }
     }
-    onOpenChanged: { if (open) { loadUsage(); webappList.running = true } else pinMode = false }
+    onOpenChanged: { if (open) { loadUsage(); webappList.running = true } else { pinMode = false; installMode = false; catalog = [] } }
+
+    // ---- Install mode ("Install an app"): the same window searches what can be installed (bbkos-install list: the package lists
+    // on the disk, no network). Read when the mode opens and dropped when the menu closes: about 19,000 rows.
+    property bool installMode: false
+    property var catalog: []
+    Process {
+        id: catalogList
+        command: ["bbkos-install", "list"]
+        stdout: StdioCollector { onStreamFinished: if (root.installMode) root.catalog = Install.parse(text) }
+    }
+    function openInstall(query: string) {
+        installMode = true
+        if (!catalogList.running) catalogList.running = true
+        if (menu.item) { menu.item.showGrid(false); menu.item.setQuery(query) }
+    }
+    function installable(query: string): var {
+        const q = query.trim()
+        if (q === "") return []
+        const out = Install.search(catalog, q, 30).map(r => ({
+            id: "install:" + r.source + ":" + r.id, title: r.name, subtitle: r.about, glyph: r.installed ? "\uf00c" : "\uf019",
+            tag: r.installed ? "Installed" : r.source === "pacman" ? "Arch" : "Flathub", installed: r.installed,
+            run: { exec: ["bbkos-install", r.source, r.id] } }))
+        if (/^[A-Za-z0-9@_+][A-Za-z0-9@._+ -]{0,60}$/.test(q))
+            out.push({ id: "install:aur", title: "Search the AUR for “" + q + "”", subtitle: "Packages made by users; opens a terminal", glyph: "\uf002",
+                       tag: "AUR", run: { exec: ["bbkos-install", "aur", q] } })
+        return out
+    }
 
     // Apps must NOT run inside quickshell.service's cgroup: a Quickshell restart or crash would kill every app
     // started from here. `uwsm app` starts each one in its own systemd scope under app.slice.
@@ -154,6 +182,9 @@ Scope {
             out.push({ id: "calc", title: "= " + value, subtitle: "Enter copies the result", glyph: "",
                        tag: "Calculator", run: { copy: String(value) } })
         for (const r of ranked.slice(0, cfg.maxResults ?? 40)) out.push(r)
+        if (q !== "" && ranked.length < 6)               // few matches: perhaps it is not installed
+            out.push({ id: "install-search", title: "Install “" + q + "”…", subtitle: "Look for it in Arch and Flathub", glyph: "\uf019",
+                       tag: "Install", run: { install: q } })
         if (q !== "" && engine)
             out.push({ id: "search", title: "Search the web for “" + q + "”", subtitle: engine.name + ", in the default browser",
                        glyph: "", tag: "Web", run: { web: q } })
@@ -171,11 +202,13 @@ Scope {
             if (item.entry) { Dock.pin(item.entry.id); root.open = false }
             return ""
         }
-        if (item.id !== "calc" && item.id !== "search") remember(item.id, query)
+        if (item.installed) return ""                        // install mode: there is nothing to do
+        if (!["calc", "search", "install-search"].includes(item.id) && !item.id.startsWith("install:")) remember(item.id, query)
         if (item.entry) { const did = openApp(item.entry, newWindow === true); root.open = false; return did }
         const r = item.run || {}
         if (r.webapp === "create") { menu.item.openForm(); return "" }
         if (r.allApps) { menu.item.setQuery(""); menu.item.showGrid(true); return "" }
+        if (r.install !== undefined) { openInstall(r.install); return "" }
         root.open = false
         if (r.exec) Quickshell.execDetached(r.exec)
         else if (r.panel) PanelState.toggle(r.panel, "")
@@ -250,6 +283,11 @@ Scope {
             return JSON.stringify(root.search(text).slice(0, 9).map(r => ({ id: r.id, title: r.title, tag: r.tag ?? "" })))
         }
         function type(text: string): void { if (menu.item) menu.item.setQuery(text) }
+        function install(query: string): void { root.open = true; root.openInstall(query) }
+        function installStatus(): string {
+            const t = Date.now(), hits = menu.item ? root.installable(menu.item.query) : []
+            return JSON.stringify({ rows: root.catalog.length, ms: Date.now() - t, hits: hits.slice(0, 6).map(h => ({ id: h.id, title: h.title, tag: h.tag })) })
+        }
         function form(): void { if (menu.item) menu.item.openForm() }
         function grid(on: bool): void { if (menu.item) menu.item.showGrid(on) }
         function create(name: string, url: string): void { if (menu.item) { menu.item.openForm(); root.createWebApp(name, url) } }
@@ -277,13 +315,15 @@ Scope {
 
         MenuWindow {
             pinMode: root.pinMode
-            results: root.pinMode ? root.appsFor(query) : root.search(query)
+            installMode: root.installMode
+            installReady: root.catalog.length > 0
+            results: root.pinMode ? root.appsFor(query) : root.installMode ? root.installable(settled) : root.search(query)
             apps: grid ? root.appsFor(query) : []
             armedId: root.armed
             onActivated: (item, newWindow) => root.activate(item, query, newWindow)
             onUninstall: item => root.uninstall(item)
             onEdited: root.armed = ""
-            onDismissed: root.open = false
+            onDismissed: if (root.installMode) { root.installMode = false; root.catalog = []; setQuery("") } else root.open = false
             onCreateWebApp: (name, url) => root.createWebApp(name, url)
         }
     }

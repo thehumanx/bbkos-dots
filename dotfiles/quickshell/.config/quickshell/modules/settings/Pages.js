@@ -25,7 +25,7 @@ var PAGES = [
           keywords: "wallpaper background image colour color theme palette dark light mode accent contrast scheme schedule automatic folder icons tint" },
         { id: "style", label: "Style", page: "PageShell",
           keywords: "shell font text size radius corners gap popup shadow reduce motion" },
-        { id: "terminal", label: "Terminal", page: "PageTerminal", keywords: "kitty terminal font padding opacity" }] },
+        { id: "terminal", label: "Terminal", page: "PageTerminal", keywords: "kitty terminal font padding opacity prompt style fish shell command starship" }] },
     { id: "bar", label: "Bar", group: "Look", icon: "",
       keywords: "bar panel",
       tabs: [

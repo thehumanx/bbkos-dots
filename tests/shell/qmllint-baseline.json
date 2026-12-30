@@ -15,7 +15,7 @@
     "unqualified": 4
   },
   "components/BarItem.qml": {
-    "unqualified": 21
+    "unqualified": 30
   },
   "components/Button.qml": {
     "unqualified": 16
@@ -109,7 +109,7 @@
     "missing-property": 4,
     "required": 3,
     "uncreatable-type": 1,
-    "unqualified": 95,
+    "unqualified": 96,
     "unresolved-type": 8,
     "unused-imports": 1
   },
@@ -125,7 +125,7 @@
   },
   "modules/bar/BatteryWidget.qml": {
     "import": 2,
-    "unqualified": 16
+    "unqualified": 15
   },
   "modules/bar/BluetoothWidget.qml": {
     "import": 2,
@@ -218,8 +218,8 @@
   },
   "modules/launcher/Launcher.qml": {
     "import": 4,
-    "missing-property": 14,
-    "unqualified": 23
+    "missing-property": 17,
+    "unqualified": 30
   },
   "modules/launcher/MenuWindow.qml": {
     "import": 20,
@@ -249,7 +249,7 @@
   "modules/notifications/Notifications.qml": {
     "missing-property": 4,
     "uncreatable-type": 1,
-    "unqualified": 41
+    "unqualified": 42
   },
   "modules/osd/Osd.qml": {
     "import": 9,
@@ -269,9 +269,9 @@
     "unqualified": 7
   },
   "modules/panels/BatteryPanel.qml": {
-    "import": 13,
+    "import": 15,
     "property-override": 1,
-    "unqualified": 46,
+    "unqualified": 49,
     "unresolved-type": 3
   },
   "modules/panels/BluetoothPanel.qml": {
@@ -290,9 +290,9 @@
     "unresolved-type": 10
   },
   "modules/panels/DisplayPanel.qml": {
-    "import": 25,
+    "import": 27,
     "required": 4,
-    "unqualified": 64,
+    "unqualified": 67,
     "unresolved-type": 4
   },
   "modules/panels/NetworkRow.qml": {
@@ -343,7 +343,7 @@
   },
   "modules/power/BatteryAlerts.qml": {
     "import": 2,
-    "unqualified": 30
+    "unqualified": 33
   },
   "modules/record/RecordIpc.qml": {
     "import": 2,
@@ -365,6 +365,10 @@
     "missing-property": 2,
     "unqualified": 42,
     "unresolved-type": 6
+  },
+  "modules/settings/MonitorRateRow.qml": {
+    "import": 2,
+    "unqualified": 2
   },
   "modules/settings/MonitorScaleRow.qml": {
     "import": 2,
@@ -413,10 +417,10 @@
     "unqualified": 10
   },
   "modules/settings/PageDisplays.qml": {
-    "import": 11,
-    "required": 4,
-    "unqualified": 15,
-    "unresolved-type": 1
+    "import": 13,
+    "required": 8,
+    "unqualified": 16,
+    "unresolved-type": 2
   },
   "modules/settings/PageGestures.qml": {
     "import": 15,
@@ -497,7 +501,7 @@
     "unresolved-type": 3
   },
   "modules/settings/PageStage.qml": {
-    "import": 10,
+    "import": 11,
     "unused-imports": 1
   },
   "modules/settings/PageStartup.qml": {
@@ -506,7 +510,7 @@
     "unqualified": 19
   },
   "modules/settings/PageTerminal.qml": {
-    "import": 4
+    "import": 10
   },
   "modules/settings/PageTouchpad.qml": {
     "import": 15,
@@ -536,8 +540,12 @@
     "unqualified": 42,
     "unresolved-type": 7
   },
+  "modules/stage/ActiveMark.qml": {
+    "import": 2,
+    "unqualified": 9
+  },
   "modules/stage/DockGrid.qml": {
-    "import": 4,
+    "import": 2,
     "missing-property": 2,
     "unqualified": 29
   },
@@ -546,11 +554,18 @@
     "unqualified": 28,
     "unresolved-type": 4
   },
+  "modules/stage/DropOutline.qml": {
+    "uncreatable-type": 1,
+    "unqualified": 10
+  },
   "modules/stage/GroupMenu.qml": {
     "import": 1,
     "missing-property": 2,
     "unqualified": 32,
     "unresolved-type": 1
+  },
+  "modules/stage/Ink.qml": {
+    "unqualified": 1
   },
   "modules/stage/StackFan.qml": {
     "import": 4,
@@ -564,20 +579,31 @@
     "unresolved-type": 2
   },
   "modules/stage/Stage.qml": {
+    "id-shadows-member": 2,
     "import": 13,
-    "missing-property": 4,
+    "missing-property": 6,
     "uncreatable-type": 1,
-    "unqualified": 98
+    "unqualified": 115
   },
   "modules/stage/StageCard.qml": {
     "import": 2,
     "missing-property": 7,
-    "unqualified": 98,
-    "unresolved-type": 4
+    "unqualified": 127,
+    "unresolved-type": 6
   },
   "modules/stage/StillImage.qml": {
     "missing-property": 1,
     "unqualified": 2
+  },
+  "modules/stage/StillStrip.qml": {
+    "unqualified": 3
+  },
+  "modules/switcher/Switcher.qml": {
+    "import": 6,
+    "missing-property": 8,
+    "uncreatable-type": 1,
+    "unqualified": 31,
+    "unresolved-type": 2
   },
   "modules/theme/ThemeIpc.qml": {
     "import": 4,
@@ -648,7 +674,7 @@
   "services/Notifs.qml": {
     "id-shadows-member": 2,
     "import": 1,
-    "missing-property": 6
+    "missing-property": 7
   },
   "services/PanelState.qml": {
     "import": 1
@@ -691,6 +717,6 @@
     "import": 1
   },
   "shell.qml": {
-    "import": 17
+    "import": 18
   }
 }

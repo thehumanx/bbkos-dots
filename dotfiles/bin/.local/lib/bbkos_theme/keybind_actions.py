@@ -82,6 +82,9 @@ CATALOGUE = [
           'voxtype record toggle || notify-send -a bbkos "Dictation" "Voxtype is not running: systemctl --user status voxtype"', "voxtype"),
     _exec("toggle-bar", "Hide or show the bar", "Shell", "qs ipc call bar toggle", "qs"),
     _exec("ocr-text", "Copy text from a screen region (OCR)", "Screenshots", "bbkos-ocr", "bbkos-ocr"),
+    # bbkos-qr (docs/modules/qr.md): no key by default, also in the menu.
+    _exec("qr-camera", "Scan a QR code with the camera", "Screenshots", "bbkos-qr camera", "zbarimg"),
+    _exec("qr-screen", "Scan a QR code on the screen", "Screenshots", "bbkos-qr screen", "zbarimg"),
 
     # The default terminal (Settings, Default apps: ~/.config/xdg-terminals.list, read by `uwsm app -T`).
     _exec("launch-terminal", "Terminal", "Apps", "uwsm app -T"),

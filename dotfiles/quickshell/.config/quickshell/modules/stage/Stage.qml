@@ -31,11 +31,22 @@ Scope {
         function merge(src: string, dst: string): void { root.groupMerge(src, dst) }
         function takeout(address: string): void { root.groupTakeOut(address, false) }
         function movewindow(address: string, dst: string): void { root.groupMoveWindow(address, dst) }
+        // Test hooks for a drag to another monitor, from the first screen's rail; X and Y are global logical pixels. "drop" is
+        // a release there: Hyprland goes by the pointer, so move it first.
+        function dragover(x: real, y: real, appId: string): void { if (rails.instances.length > 0) root.dragOver(rails.instances[0].panel.screenName, x, y, appId) }
+        function dragend(): void { root.dragEnd() }
+        function drop(address: string, x: real, y: real): void {
+            if (rails.instances.length === 0) return
+            const r = rails.instances[0].panel
+            root.dropOutside(address, r.screenName, x, y, root.moveLua(address, r.frontName))
+        }
         function menu(workspace: string): string {
             return JSON.stringify(rails.instances.length > 0 ? rails.instances[0].panel.menuRows(workspace) : [])
         }
         // Test hook: what a click on that window's rail card does (the first screen's rail), cursor handling included.
         function focus(address: string): void { if (rails.instances.length > 0) rails.instances[0].panel.focusWindow(address) }
+        // Test hook: a real card click, where the window in use goes back to the previous one.
+        function click(address: string): void { if (rails.instances.length > 0) rails.instances[0].panel.clickWindow(address) }
         // Test hooks for the pinned apps: what a click on that app's tile does, and the unpin ×.
         function dockclick(id: string): void { if (rails.instances.length > 0) rails.instances[0].panel.dockActivate(id) }
         function undock(id: string): void { Dock.unpin(id) }
@@ -63,11 +74,14 @@ Scope {
                            style: { radius: r.bodyRadius, blur: r.blurActive, pills: Theme.barPills },
                            tile: r.tile, padding: r.padding, dockSize: { width: r.dockWidth, height: r.dockHeight },
                            gap: r.gap,
+                           active: { style: r.activeStyle, card: r.mark.card ? r.mark.card.workspace : "", shown: r.mark.shown, start: r.mark.start, end: r.mark.end,
+                                     grow: r.mark.grow, moving: r.mark.lag0 !== 0 || r.mark.lag1 !== 0, joins: r.joins, window: r.joinAddress, edge: r.joinEdge, reach: r.reach },
                            stackRect: { x: r.stackItem.x, y: r.stackItem.y, width: r.stackItem.width, height: r.stackItem.height, visible: r.stackItem.visible },
                            fan: { open: r.stackItem.fan.open, count: r.stackItem.fan.shownCount },
+                           cardRects: r.cardRects(),
                            stackLabel: r.stackItem.label, stackPreview: r.stackItem.preview })
             }
-            return JSON.stringify({ screens: out })
+            return JSON.stringify({ screens: out, dropScreen: root.dropScreen })
         }
     }
 
@@ -84,10 +98,47 @@ Scope {
         onLoaded: { const t = text(); if (t.trim() !== "") root.groupOrder = Groups.parseOrder(t) }
     }
 
-    function groupMerge(src: string, dst: string): void {
-        if (src === dst || Desktops.desktopOf(src) === null || Desktops.desktopOf(dst) === null) return
-        Quickshell.execDetached(["hyprctl", "eval", "bbkos_group_merge(\"" + src + "\", \"" + dst + "\")"])
+    // The Lua for an action, "" when there is nothing to do.
+    function mergeLua(src: string, dst: string): string {
+        if (src === dst || Desktops.desktopOf(src) === null || Desktops.desktopOf(dst) === null) return ""
+        return "bbkos_group_merge(\"" + src + "\", \"" + dst + "\")"
     }
+    function moveLua(address: string, dst: string): string {
+        const a = Model.normalizeAddress(address)
+        if (a === "" || Desktops.desktopOf(dst) === null) return ""
+        return "bbkos_group_move_window(\"" + a + "\", \"" + dst + "\")"
+    }
+    function evalLua(lua: string): void { if (lua !== "") Quickshell.execDetached(["hyprctl", "eval", lua]) }
+
+    // A card or a row dragged outside its rail (DropOutline.qml shows where it would land). x and y are global logical pixels.
+    property string dropScreen: ""             // the monitor under the drag, "" on the rail's own
+    property string dropApp: ""
+    function screenAt(x: real, y: real): string {
+        return Geo.screenAt(Quickshell.screens.map(s => ({ name: s.name, x: s.x, y: s.y, width: s.width, height: s.height })), x, y)
+    }
+    function dragOver(home: string, x: real, y: real, appId: string): void {
+        const s = screenAt(x, y)
+        dropApp = appId
+        dropScreen = s === home ? "" : s
+    }
+    function dragEnd(): void { dropScreen = "" }
+    // Released outside the rail. Hyprland says which monitor the pointer is on: another one takes the window
+    // (bbkos_group_to_monitor), into the group whose card is under the pointer there; on the rail's own, `fallback` runs.
+    function dropOutside(address: string, home: string, x: real, y: real, fallback: string): void {
+        dragEnd()
+        const a = Model.normalizeAddress(address)
+        if (a === "" || !/^[A-Za-z0-9_-]+$/.test(home)) return evalLua(fallback)
+        const s = screenAt(x, y)
+        let dst = ""
+        for (let i = 0; i < rails.instances.length; i++) {
+            const r = rails.instances[i].panel
+            if (r.screenName === s && s !== home) dst = r.cardAt(x, y)
+        }
+        evalLua("if not (bbkos_group_to_monitor and bbkos_group_to_monitor(\"" + a + "\", \"" + home + "\", "
+            + (Desktops.desktopOf(dst) !== null ? "\"" + dst + "\"" : "nil") + ")) then " + fallback + " end")
+    }
+
+    function groupMerge(src: string, dst: string): void { evalLua(mergeLua(src, dst)) }
     function groupUngroup(workspace: string): void {
         if (Desktops.desktopOf(workspace) === null) return
         Quickshell.execDetached(["hyprctl", "eval", "bbkos_group_ungroup(\"" + workspace + "\")"])
@@ -98,11 +149,7 @@ Scope {
         if (a !== "") Quickshell.execDetached(["hyprctl", "eval", "bbkos_group_take_out(\"" + a + "\"" + (stay ? ", true" : "") + ")"])
     }
     // One window into another group of its desktop (a row dropped on another card or on the screen).
-    function groupMoveWindow(address: string, dst: string): void {
-        const a = Model.normalizeAddress(address)
-        if (a === "" || Desktops.desktopOf(dst) === null) return
-        Quickshell.execDetached(["hyprctl", "eval", "bbkos_group_move_window(\"" + a + "\", \"" + dst + "\")"])
-    }
+    function groupMoveWindow(address: string, dst: string): void { evalLua(moveLua(address, dst)) }
 
     function refreshNow(): void {
         Hyprland.refreshMonitors()      // a monitor's x/y goes stale after a hotplug or layout change, and the frame is built from it
@@ -124,6 +171,16 @@ Scope {
                 || name === "configreloaded" || name === "createworkspace" || name === "createworkspacev2"
                 || name === "destroyworkspace" || name === "destroyworkspacev2" || name === "workspacev2")
                 refreshTimer.restart()
+        }
+    }
+
+    DropOutline {
+        dropScreen: root.dropScreen
+        iconSource: {
+            void DesktopEntries.applications.values      // as StageCard's icon: looked up again once the entries are read
+            const e = root.dropApp !== "" ? DesktopEntries.heuristicLookup(root.dropApp) : null
+            const name = e && e.icon ? e.icon : root.dropApp
+            return name === "" ? "" : name.startsWith("/") ? "file://" + name : Quickshell.iconPath(name, "application-x-executable")
         }
     }
 
@@ -186,6 +243,41 @@ Scope {
                 function groupTakeOut(address: string, stay: bool): void { root.groupTakeOut(address, stay) }
                 function groupMoveWindow(address: string, dst: string): void { root.groupMoveWindow(address, dst) }
                 readonly property string frontName: workspace ? workspace.name : ""
+                // A card (whole: its group's only window) or a group's row dragged outside this rail; p is a point in this window.
+                readonly property point origin: {
+                    const o = Geo.windowOrigin({ edge: position, screenWidth: per.modelData.width, screenHeight: per.modelData.height,
+                                                 windowThickness: thickness + reach, barPosition: Theme.barPosition, barInset: Theme.barInset })
+                    return Qt.point(per.modelData.x + o.x, per.modelData.y + o.y)
+                }
+                function globalPoint(p: point): point { return Qt.point(origin.x + p.x, origin.y + p.y) }
+                function dragOver(p: point, appId: string): void {
+                    const g = globalPoint(p)
+                    root.dragOver(screenName, g.x, g.y, appId)
+                }
+                function dragEnd(): void { root.dragEnd() }
+                function dropOutside(address: string, workspace: string, whole: bool, p: point): void {
+                    const g = globalPoint(p)
+                    root.dropOutside(address, screenName, g.x, g.y, whole ? root.mergeLua(workspace, frontName) : root.moveLua(address, frontName))
+                }
+                // The cards as they are on screen now (cut to the part the rail shows), in global logical pixels.
+                function cardRects(): var {
+                    const out = []
+                    if (!win.visible) return out
+                    const f = flick.mapToItem(null, 0, 0)
+                    for (let i = 0; i < cards.count; i++) {
+                        const c = cards.itemAt(i)
+                        if (!c) continue
+                        const p = c.mapToItem(null, 0, 0)
+                        const x0 = Math.max(p.x, f.x), y0 = Math.max(p.y, f.y)
+                        const x1 = Math.min(p.x + c.width, f.x + flick.width), y1 = Math.min(p.y + c.height, f.y + flick.height)
+                        if (x1 > x0 && y1 > y0) out.push({ workspace: c.workspace, x: origin.x + x0, y: origin.y + y0, width: x1 - x0, height: y1 - y0 })
+                    }
+                    return out
+                }
+                function cardAt(x: real, y: real): string {
+                    const r = cardRects().find(c => c.x <= x && x < c.x + c.width && c.y <= y && y < c.y + c.height)
+                    return r ? r.workspace : ""
+                }
                 // A group card's right-click menu: "Take out: <app>" per window and "Ungroup all"; none for a single window or a
                 // workspace that is not a card here.
                 function menuRows(workspace: string): var {
@@ -231,6 +323,52 @@ Scope {
                 readonly property real thickness: railThick + float
                 readonly property real bodyRadius: Theme.gridMode ? 0 : Math.min(Theme.barRadius, railThick / 2)
                 readonly property bool blurActive: railBlur.active
+
+                // The active card (stage.activeStyle, docs/modules/stage.md "Active card"): how the card of the group in front is
+                // marked, and where the windows beside the rail begin, for the styles that join the two. A rail that reserves no
+                // space lies over the windows, so there is nothing to join.
+                readonly property string activeStyle: root.opt("activeStyle", "outline")
+                readonly property bool joinStyle: reserve && ["liquid", "arrow", "pullout"].includes(activeStyle)
+                readonly property var windowLook: ThemeStore.settings.windows ?? ({})
+                readonly property int joinBorder: Theme.gridMode ? 1 : windowLook.borderSize ?? 2
+                readonly property int joinRadius: Theme.gridWindowRadius
+                readonly property color joinColor: windowLook.activeBorder ?? true ? Qt.alpha(ThemeStore.colors.borderActive1, 0.93)
+                    : Theme.gridMode ? Theme.gridEdge : Qt.alpha(ThemeStore.colors.borderInactive, 0.667)      // as render.py gives Hyprland
+                readonly property real joinScale: monitor && monitor.scale > 0 ? monitor.scale : 1
+                readonly property int reach: joinStyle ? Geo.reachFor({ thickness: thickness, least: Theme.windowMargin + joinBorder + 1, scale: joinScale }) : 0
+                readonly property real joinEdge: Geo.joinEdge({ edge: position, thickness: thickness, reach: reach, margin: Theme.windowMargin,
+                                                                border: joinBorder, scale: joinScale })
+                readonly property real cardAcross: (sideRail ? bodyRect.x : bodyRect.y) + padding       // the cards' near corner in this window
+                readonly property bool joins: joinStyle && windows.length > 0
+                // The window the card joins and its extent along the rail (x: start, y: end) in this window.
+                readonly property real alongOrigin: sideRail ? origin.y - per.modelData.y : origin.x - per.modelData.x
+                readonly property var joinWindow: joins && frame ? Geo.joinWindow({ edge: position, windows: windows, frame: frame,
+                    from: activeMark.target0 + alongOrigin, to: activeMark.target1 + alongOrigin }) : null
+                readonly property string joinAddress: joinWindow ? joinWindow.address : ""
+                readonly property var joinTarget: { void Hyprland.toplevels.values; return joinAddress !== "" ? toplevelFor(joinAddress) : null }
+                readonly property point joinSpan: {
+                    if (!joinWindow) return Qt.point(0, 1)
+                    const r = joinWindow.rect, at = sideRail ? r.y * frame.height : r.x * frame.width
+                    const snap = v => Math.round(v * joinScale) / joinScale - alongOrigin
+                    return Qt.point(snap(at), snap(at + (sideRail ? r.height * frame.height : r.width * frame.width)))
+                }
+                readonly property ActiveMark mark: activeMark
+                // Where the windows are now: Quickshell's copy is only as new as the last refresh, and Hyprland sends no event for a resize.
+                function refreshWindows(): void { Hyprland.refreshToplevels() }
+                function markFront(): void {
+                    if (joinStyle) refreshWindows()
+                    for (let i = 0; i < cards.count; i++) {
+                        const c = cards.itemAt(i)
+                        if (c && c.front) { activeMark.markCard(c); return }
+                    }
+                    activeMark.markCard(null)
+                }
+                // Whether a point in this window is on the rail (the window goes past it by `reach`).
+                function holds(p: point): bool {
+                    const across = sideRail ? p.x : p.y, along = sideRail ? p.y : p.x
+                    const from = position === "left" || position === "top" ? 0 : reach
+                    return across >= from && across <= from + thickness && along >= 0 && along <= (sideRail ? win.height : win.width)
+                }
 
                 // Stable cards: a ListModel diffed against `groups` by workspace, so a refresh never recreates a card. A card is
                 // created when its group leaves the front, and its pictures are taken then, while the windows' last frames are
@@ -294,15 +432,20 @@ Scope {
                     springBlocked = frontAddress
                     focusWindow(address)
                 }
-                function focusWindow(address) {
+                // A click on a card or a row. On the window already in use it goes to the previous one, as Vivaldi does with the
+                // open tab (owner, 2026-12-24): the same step as an Alt+Tab tap. Hyprland decides which window is in use.
+                function clickWindow(address) { focusWindow(address, true) }
+                function focusWindow(address, back = false) {
                     const target = Model.normalizeAddress(address)
                     // Focusing a window warps the cursor to its centre (Hyprland cursor.no_warps is off). From the rail the
                     // pointer should stay on the card, so no_warps is on for exactly this one focus and then put back to
                     // what it was. `target` is a validated 0x-hex address, so it is safe inside the Lua text.
                     if (target !== "") Quickshell.execDetached(["hyprctl", "eval",
-                        "if bbkos_group_fade_window then bbkos_group_fade_window('" + target + "') end; "
-                        + "local nw = hl.get_config('cursor.no_warps'); hl.config({cursor={no_warps=true}}); "
-                        + "hl.dispatch(hl.dsp.focus({window='address:" + target + "'})); hl.config({cursor={no_warps=nw}})"])
+                        "local nw = hl.get_config('cursor.no_warps'); hl.config({cursor={no_warps=true}}); "
+                        + "local a = hl.get_active_window(); "
+                        + "if " + back + " and bbkos_cycle and a and a.address == '" + target + "' then bbkos_cycle(1); bbkos_cycle_end() else "
+                        + "if bbkos_group_fade_window then bbkos_group_fade_window('" + target + "') end; "
+                        + "hl.dispatch(hl.dsp.focus({window='address:" + target + "'})) end; hl.config({cursor={no_warps=nw}})"])
                 }
 
                 screen: per.modelData
@@ -332,8 +475,9 @@ Scope {
                 }
                 // The window spans its whole edge and reserves the same thickness whether the body hugs or not (as end-4's dock and
                 // Bar.qml do), so nothing is re-laid out when an app is pinned; input goes to the body only.
-                implicitWidth: sideRail ? thickness : 0
-                implicitHeight: sideRail ? 0 : thickness
+                // For some active-card styles it goes `reach` further than it reserves, over the windows' border (ActiveMark.qml).
+                implicitWidth: sideRail ? thickness + reach : 0
+                implicitHeight: sideRail ? 0 : thickness + reach
                 exclusionMode: reserve ? ExclusionMode.Normal : ExclusionMode.Ignore
                 exclusiveZone: thickness
                 WlrLayershell.layer: WlrLayer.Top
@@ -345,13 +489,13 @@ Scope {
                 readonly property rect bodyRect: {
                     const b = Geo.body({ edge: position, hug: hug, align: align, float: float, thickness: railThick,
                                          windowLength: sideRail ? win.height : win.width,
-                                         contentLength: (sideRail ? content.height : content.width) + 2 * padding + endRoom, px: px })
+                                         contentLength: (sideRail ? content.height : content.width) + 2 * padding + endRoom, px: px, reach: reach })
                     return Qt.rect(b.x, b.y, b.width, b.height)
                 }
                 // Where the body sits on its screen, in logical pixels: what the blur looks at (the bar's own arithmetic, Bar.qml bodyStrip).
                 readonly property rect railStrip: {
                     const o = Geo.windowOrigin({ edge: position, screenWidth: per.modelData.width, screenHeight: per.modelData.height,
-                                                 windowThickness: thickness, barPosition: Theme.barPosition, barInset: Theme.barInset })
+                                                 windowThickness: thickness + reach, barPosition: Theme.barPosition, barInset: Theme.barInset })
                     return Qt.rect(o.x + bodyRect.x, o.y + bodyRect.y, bodyRect.width, bodyRect.height)
                 }
 
@@ -410,11 +554,30 @@ Scope {
                         }
                     }
 
+                    // Under the cards, over the rail's background and edge line.
+                    ActiveMark {
+                        id: activeMark
+                        z: 1
+                        x: -body.x
+                        y: -body.y
+                        width: win.width
+                        height: win.height
+                        rail: win
+                        flick: flick
+                        cardGrid: content
+                    }
+
                     Flickable {
                         id: flick
+                        z: 2
+                        // A pulled-out card goes on over the window's border, so what cuts the cards does too.
+                        readonly property real over: win.activeStyle === "pullout" ? win.reach : 0
+                        readonly property bool overStart: win.position === "right" || win.position === "bottom"
                         anchors.fill: parent
-                        anchors.bottomMargin: win.sideRail ? win.endRoom : 0      // the recent-files tile has the far end
-                        anchors.rightMargin: win.sideRail ? 0 : win.endRoom
+                        anchors.leftMargin: win.sideRail && overStart ? -over : 0
+                        anchors.topMargin: !win.sideRail && overStart ? -over : 0
+                        anchors.bottomMargin: win.sideRail ? win.endRoom : overStart ? 0 : -over      // the recent-files tile has the far end
+                        anchors.rightMargin: !win.sideRail ? win.endRoom : overStart ? 0 : -over
                         contentWidth: win.sideRail ? width : Math.max(width, content.width + 2 * win.padding)
                         contentHeight: win.sideRail ? Math.max(height, content.height + 2 * win.padding) : height
                         flickableDirection: win.sideRail ? Flickable.VerticalFlick : Flickable.HorizontalFlick
@@ -436,8 +599,9 @@ Scope {
                             readonly property real alongPos: win.hug || win.align === "start" ? win.padding
                                 : win.align === "end" ? Math.max(win.padding, room - len - win.padding)
                                 : Math.max(win.padding, (room - len) / 2)
-                            x: win.sideRail ? win.padding : alongPos
-                            y: win.sideRail ? alongPos : win.padding
+                            readonly property real across: win.padding + (flick.overStart ? flick.over : 0)
+                            x: win.sideRail ? across : alongPos
+                            y: win.sideRail ? alongPos : across
 
                             DockGrid { id: dockGrid; visible: Dock.on; rail: win }
 
@@ -458,6 +622,7 @@ Scope {
                             }
 
                             Repeater {
+                                id: cards
                                 model: cardList
 
                                 StageCard { rail: win }
@@ -468,6 +633,7 @@ Scope {
                     // The recent-files tile at the far end of the rail (stage.recentFiles; docs/modules/dock.md).
                     StackTile {
                         id: stackTile
+                        z: 2
                         rail: win
                         visible: win.stackShown
                         x: win.sideRail ? win.padding : body.width - win.padding - win.stackLen

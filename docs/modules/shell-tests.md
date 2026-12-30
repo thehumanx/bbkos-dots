@@ -4,7 +4,7 @@ Automatic tests for the shell itself: a static gate that every QML file parses (
 
 ## Run
 
-- Everything: `python3 -m unittest discover -s tests/shell -t .` (about 4 minutes: 33 tests, 2 of them opt-in and skipped by default; 9 test shells and one stray nested Hyprland). With `BBKOS_SHELLTEST_VISIBLE=1` the two screenshot tests run too, and their test windows stay on the screen while they run.
+- Everything: `python3 -m unittest discover -s tests/shell -t .` (about 5 minutes: 118 tests on 2026-12-28, 2 of them opt-in and skipped by default; time measured 2026-12-25). Never two runs at once: each start removes the other run's windows, which looks like Quickshell crashing at start. Copies of the repo in different folders, each with its own `TMPDIR`, do not remove each other's (used 2026-12-28, 3 and 5 at once), but the nested windows then share the hidden workspace and shrink, and the load upsets timing: `test_dock`, `test_start`, `test_switcher` and `RailGroupsTest` failed that way and passed alone. With `BBKOS_SHELLTEST_VISIBLE=1` the two screenshot tests run too, and their test windows stay on the screen while they run.
 - The static gate alone: `python3 -m unittest tests.shell.test_static` (about 10 s). `bbkos-qml-audit` runs the same syntax check, so the usual check before a shell restart catches a file that does not parse ("syntax errors: 0").
 - One file: `python3 -m unittest tests.shell.test_popups -v`.
 - The live layer skips by itself when there is no Hyprland session, when Hyprland, Quickshell or grim is missing, or when the screen is locked (`pgrep -x hyprlock`, skill rule 14).
@@ -18,6 +18,8 @@ Automatic tests for the shell itself: a static gate that every QML file parses (
 | `test_start.py` | the test shell starts with no ERROR and no unexpected WARN; the live shell's PID is unchanged; a nested Hyprland left from a crashed run is removed; at start the shell calls only allowed stand-ins |
 | `test_popups.py` | all nine bar popups open and close; the Wi-Fi scanner runs only while its popup is open; the owner's `~/.config/bbkos` and `~/.local/state/bbkos` are byte-identical before and after |
 | `test_clipboard.py` | the clipboard picker on the test home's own cliphist store: the preview shows a long text in full, a text over 20 KB cut to 20 KB, an image, an image too old to be decoded at open; the chosen row stays chosen when decoding rebuilds the list; the list holds more than 8 rows |
+| `test_active_card.py` | the active card's styles on a headless output of the nested Hyprland (its hidden window draws no frames, so nothing would animate): the same reserved space in every style, the mark at the card in front and joined to the right window, gone with its card, no warnings |
+| `test_switcher.py` | the Alt+Tab strip with the generated Lua: a card per group, step, release, tap, click, a reload while held, foreign events, no warnings |
 | `test_settings.py` | every page and tab of `Pages.js` opens; the search for "Thickness" lands on `bar/layout` |
 | `test_setting_reaches_shell.py` | `shell.barPosition` set to bottom moves every bar (through `bar status`); a key missing from `settings.json` shows its built-in default (`settings shown KEY`); opt-in (`BBKOS_SHELLTEST_VISIBLE=1`): a screenshot has the output's size and is not one colour, and the bar is seen to move in pixels |
 

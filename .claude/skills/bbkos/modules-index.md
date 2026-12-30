@@ -13,6 +13,7 @@ Find the doc for your topic here, then read it in full before changing anything 
 - `docs/modules/calendar.md`: Calendar popup and timer (clock click). Added 2026-10-21
 - `docs/modules/camera.md`: Camera (webcam picture controls). Added 2026-10-21
 - `docs/modules/capture.md`: Capture: screenshots, OCR and screen recording. Added 2026-10-21
+- `docs/modules/crash-alerts.md`: Crash alerts (bbkos-crash-watch). Added 2026-12-24
 - `docs/modules/desktop-tools.md`: Module: desktop tools. Hyprland changes (`hyprland.lua`): `Super+L`, `Print`, `Shift+Print`; `misc.force_default_wallpaper = 0`, `disable_hyprland_logo = true`, `background_color = 0…
 - `docs/modules/dictation.md`: Dictation (Voxtype). Press `Super+Ctrl+X`, speak English, press it again: the words are typed into the focused window
 - `docs/modules/displays.md`: Display widget (bar + panel). Click the monitor/brightness widget in the bar (icon and percentage, left of the volume widget): a popup opens under it
@@ -20,7 +21,7 @@ Find the doc for your topic here, then read it in full before changing anything 
 - `docs/modules/dotfiles.md`: Module: dotfiles (GNU Stow). All but `quickshell` are linked with `--no-folding`; the full table is in `dotfiles/README.md`
 - `docs/modules/emoji.md`: Emoji picker. `Super+;` (preset `emoji-picker`, `qs ipc call emoji toggle`) opens a search box and a grid of emoji; **Enter or a click types the emoji
 - `docs/modules/failure-modes.md`: Failure modes and edge cases. Audit of 2026-10-18, started after two avoidable problems were found by accident (apps killed with a Quickshell restart; logout killing the compositor first)
-- `docs/modules/fish.md`: Module: fish shell. Link with `--no-folding` for anything that writes state into its own directory:
+- `docs/modules/fish.md`: Module: fish shell. Owner: "my input line and the system's result looks the same"
 - `docs/modules/fwupd.md`: Module: fwupd (firmware updates). `fwupd` installed
 - `docs/modules/grid-mode.md`: Grid mode. One switch (`shell.gridMode`, bbkOS › Grid mode since 2026-10-31; Appearance › Style before, the Shell page until 2026-10-28) that turns the desktop into flat,…
 - `docs/modules/grub.md`: Module: GRUB. `GRUB_DEFAULT=saved` with `GRUB_SAVEDEFAULT=true`: GRUB cannot write its environment file on btrfs, so it would silently not remember the choice
@@ -38,6 +39,7 @@ Find the doc for your topic here, then read it in full before changing anything 
 - `docs/modules/panels.md`: Wi-Fi, Bluetooth, audio and power panels. (The display panel, brightness and monitor layout, is documented in `displays.md`; it uses the same `PanelState` and `Panels.qml` host
 - `docs/modules/power-tuning.md`: Power profile tuning: measurements and findings. What each power knob costs and gains on this laptop, on kernel 6.18 LTS (2026-10-19) and 7.2 (2026-10-21), what was applied (runtime PM, NMI watchdog off), and…
 - `docs/modules/privacy.md`: Privacy indicator. Added 2026-10-24
+- `docs/modules/qr.md`: QR codes (bbkos-qr). Added 2026-12-24
 - `docs/modules/quickshell.md`: Module: Quickshell (research notes and API facts). Cloned into an isolated scratch directory, never executed
 - `docs/modules/remote-screen.md`: Remote screen (the laptop screen on the phone). Added 2026-10-24
 - `docs/modules/screentime.md`: Screen time and the break reminder. Added 2026-10-24
@@ -69,10 +71,12 @@ Find the doc for your topic here, then read it in full before changing anything 
 - `bbkos-check`: health check to run after updates (and any time something feels off)
 - `bbkos-clean`: Reclaims the space AUR builds leave behind, keeping what is worth keeping
 - `bbkos-clip-store`: bbkos-clip-store [text|image]: called by `wl-paste --watch` (cliphist.service runs one watcher for text and one for images) with the new clipboard content on s…
+- `bbkos-crash-watch`: a notification when a program crashes or memory runs out (docs/modules/crash-alerts.md)
 - `bbkos-defaults`: default apps for links, folders, images, video, music, PDFs, text and mail (docs/modules/settings-app.md)
 - `bbkos-display`: per-monitor scale, mode and layout (see docs/modules/displays.md)
 - `bbkos-extract`: bbkos-extract FILE...: extract each archive into a new folder named after it, next to the archive, no window (bsdtar, no File Roller dialog) (a double-click on…
 - `bbkos-idle`: starts hypridle (the user unit's ExecStart)
+- `bbkos-install`: what can be installed, and installing it, for the menu's "Install an app" (docs/modules/menu.md)
 - `bbkos-kernel-notes`: for pending kernel updates, print the version jump and the kernel.org changelog link
 - `bbkos-keybinds`: edit, render and apply the Hyprland keybindings (see docs/specs/2026-10-19-keybindings-design.md)
 - `bbkos-lid`: Clamshell handling that logind does not do on its own
@@ -83,11 +87,14 @@ Find the doc for your topic here, then read it in full before changing anything 
 - `bbkos-network`: saved connections, Wi-Fi, Tailscale and the phone mirror for the settings page (docs/modules/network.md)
 - `bbkos-ocr`: drag a region of the screen, recognise its text and copy the text to the clipboard (docs/modules/capture.md)
 - `bbkos-power-sample`: Measures the laptop's average power draw on battery and appends the result to docs/power-log.csv
+- `bbkos-preview`: bbkos-preview FILE: a quick look at a file, from Thunar with the space bar (docs/modules/desktop-tools.md, "Quick preview")
 - `bbkos-progress`: Draws a progress bar on one line: [█████░░░░░░░░░░░]  2/9 steps
 - `bbkos-qml-audit`: Audit a Quickshell config for missing `import qs...` lines and for QML that does not parse
+- `bbkos-qr`: read a QR code with the webcam or from the screen, then join its Wi-Fi, open its link or copy its text (docs/modules/qr.md)
 - `bbkos-record`: screen recording with gpu-screen-recorder (docs/modules/capture.md)
 - `bbkos-screensaver`: the animated logo screensaver (docs/modules/branding.md)
 - `bbkos-session-lock`: the lock at the start of a session (hyprland.lua), which is the login screen after a boot (docs/modules/session.md, "Autologin and lock")
+- `bbkos-sleep-stats`: how much battery each sleep used (docs/modules/panels.md); `show` lists the last ones
 - `bbkos-snap`: bbkos-snap [OMASNAP ARGS...]: omasnap, with its earlier preview cards kept out of the new screenshot, and no preview at all when capture.preview is off
 - `bbkos-speedtest`: internet speed for the Wi-Fi popup (docs/modules/panels.md)
 - `bbkos-theme`: settings -> generated theme files (see docs/modules/theme.md)

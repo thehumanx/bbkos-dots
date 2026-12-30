@@ -9,3 +9,4 @@ fwupd
 zram-generator
 reflector
 pacman-contrib
+zbar

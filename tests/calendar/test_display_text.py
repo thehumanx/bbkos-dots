@@ -35,6 +35,21 @@ class DisplayTextTest(unittest.TestCase):
         self.assertEqual(run('modeLine("1920x1200@60", undefined)'), "1920 × 1200 · 60 Hz")
         self.assertEqual(run('modeLine("", null)'), "")
 
+    MODES = '["1920x1080@60","1920x1080@200","1920x1080@120","1280x720@60","1280x720@50","1024x768@75","800x600@60"]'
+
+    def test_rates_at_the_resolution_in_use(self):
+        self.assertEqual(run(f'rates({self.MODES}, "1920x1080@60")'),
+                         [{"value": "1920x1080@60", "label": "60 Hz"}, {"value": "1920x1080@120", "label": "120 Hz"},
+                          {"value": "1920x1080@200", "label": "200 Hz"}])
+        self.assertEqual(run('rates(["1920x1200@60"], "")'), [])
+
+    def test_resolutions_keep_the_rate_when_they_can(self):
+        got = run(f'resolutions({self.MODES}, "1920x1080@200", 3)')
+        self.assertEqual([g["value"] for g in got], ["1920x1080@200", "1280x720@60", "1024x768@75"])
+        self.assertEqual(got[0]["label"], "1920 × 1080")
+        small = run(f'resolutions({self.MODES}, "800x600@60", 2)')           # the one in use is always listed
+        self.assertEqual([g["value"] for g in small], ["1920x1080@60", "1280x720@60", "800x600@60"])
+
 
 if __name__ == "__main__":
     unittest.main()

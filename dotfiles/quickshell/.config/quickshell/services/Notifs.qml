@@ -28,6 +28,10 @@ Singleton {
     // Do not disturb: no popup and no sound for a new notification, but it still enters the history (the panel shows it).
     // The flag is kept in the state directory so it survives a shell restart and a reboot.
     property bool dnd: false
+    // The answer to something you started this moment (bbkos-qr asks "Join this network?") shows in do not disturb as well:
+    // hidden, the scan would seem to do nothing. The sender marks it with the hint x-bbkos-answer.
+    function shows(n): bool { return !!n && (!dnd || n.hints["x-bbkos-answer"] === true) }
+    readonly property int popups: server.trackedNotifications.values.filter(n => shows(n)).length
     readonly property bool soundAllowed: !dnd                 // any notification sound must ask this (none is played today)
     function setDnd(value: bool): void {
         dnd = value
@@ -227,7 +231,7 @@ Singleton {
             n.summaryChanged.connect(refresh)
             n.bodyChanged.connect(refresh)
             n.urgencyChanged.connect(refresh)
-            if (root.dnd) n.expire()           // no popup will show it, and the popup's timer is what expires a live one
+            if (!root.shows(n)) n.expire()           // no popup will show it, and the popup's timer is what expires a live one
         }
     }
 }

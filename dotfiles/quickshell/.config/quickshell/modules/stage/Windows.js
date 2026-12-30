@@ -65,6 +65,7 @@ function windowsOf(workspace, frame) {
             appId: String(ipc["class"] || ""),
             title: String(top.title || ipc.title || ""),
             floating: ipc.floating === true,
+            covers: Number(ipc.fullscreen) > 0,        // maximised or full screen: it lies over the other windows of its group
             focus: isFinite(focus) ? focus : 1e6,
             opened: isFinite(opened) ? opened : 0,
             workspaceId: ipc.workspace ? Number(ipc.workspace.id) : Number(workspace.id),

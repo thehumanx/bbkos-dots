@@ -274,10 +274,11 @@ def _render_dispatch(name, args):
 
 
 # Alt+Tab works like a browser's Ctrl+Tab: a tap goes back to the previous window (most recently used first), and while
-# the modifier stays down each further Tab steps deeper into that order; releasing the modifier ends the cycle. Hyprland's
-# own focus history cannot be used to put the order right afterwards (in monocle only the first focus of several in one
-# call takes effect, measured 2026-10-26), so BBKOS_MRU keeps the order itself: window.active moves a window to the front
-# (not while a cycle runs, since each step really focuses the window), and the release moves the chosen one to the front.
+# the modifier stays down each further Tab steps deeper into that order. Nothing is focused while it is held (owner,
+# 2026-12-24): the shell shows the windows' pictures (modules/switcher), and the release focuses the chosen one, once. The
+# strip opens after BBKOS_CYCLE_HOLD_MS or at the second Tab, so a tap never shows it. The shell only draws: it is told with
+# `custom` events ("bbkos-switcher>open>IDX>WS|ADDR,...", ">select>IDX", ">close"), and without it the switch still works.
+# BBKOS_MRU keeps the order itself: window.active moves a window to the front, and so does the release.
 # The list is seeded from the focus history when the config first loads. With stage groups (bbkos-groups.lua loaded)
 # a cycle steps between the groups of the active desktop, one step per group (owner, 2026-12-22); without it, between
 # the windows of the active workspace.
@@ -296,11 +297,41 @@ if #BBKOS_MRU == 0 then
 end
 if BBKOS_ACTIVE_SUB then BBKOS_ACTIVE_SUB:remove() end
 BBKOS_ACTIVE_SUB = hl.on("window.active", function(w)
-  if w and not BBKOS_CYCLE then bbkos_touch(w) end
+  if w then bbkos_touch(w) end
 end)
+local BBKOS_CYCLE_HOLD_MS = 150
+local function bbkos_strip(text)
+  pcall(function() hl.dispatch(hl.dsp.event("bbkos-switcher>" .. text)) end)
+end
+local function bbkos_strip_open(c)
+  local items = {}
+  for i, w in ipairs(c.list) do
+    items[i] = (c.groups and w.workspace or "") .. "|" .. w.address
+  end
+  c.shown = true
+  bbkos_strip("open>" .. c.idx .. ">" .. table.concat(items, ","))
+end
+-- Is this entry what is on screen now? Focusing it again would leave it (binds.workspace_back_and_forth).
+local function bbkos_in_front(c, w)
+  if c.groups then
+    local ws = hl.get_active_workspace()
+    return ws ~= nil and ws.name == w.workspace
+  end
+  local active = hl.get_active_window()
+  return active ~= nil and active.address == w.address
+end
+-- The entry's window, or another tiled one of its group when that was closed meanwhile; nil when nothing is left.
+local function bbkos_entry_address(c, w)
+  if hl.get_window("address:" .. w.address) then return w.address end
+  if not c.groups then return nil end
+  for _, o in ipairs(hl.get_windows({})) do
+    if o.mapped and not o.floating and o.workspace and o.workspace.name == w.workspace then return o.address end
+  end
+end
 function bbkos_cycle(step)
   local c = BBKOS_CYCLE
-  if not c then
+  local first = not c
+  if first then
     local ws = hl.get_active_workspace()
     if not ws then return end
     local lib = BBKOS_GROUPS_LIB
@@ -331,21 +362,62 @@ function bbkos_cycle(step)
         return a.focus_history_id < b.focus_history_id
       end)
     end
-    if #list < 2 then return end
-    c = { list = list, idx = 1 }
+    c = { list = list, idx = 1, groups = n ~= nil }
+    -- A front group with only floating windows has no entry: then the first entry is already another group.
+    local front = list[1] and bbkos_in_front(c, list[1])
+    if #list < (front and 2 or 1) then return end
+    if not front and step > 0 then c.idx = 0 end
+    BBKOS_CYCLE_LAST = nil
     BBKOS_CYCLE = c
   end
   c.idx = (c.idx - 1 + step) % #c.list + 1
+  if first then
+    hl.timer(function()
+      if BBKOS_CYCLE == c and not c.shown then bbkos_strip_open(c) end
+    end, { timeout = BBKOS_CYCLE_HOLD_MS, type = "oneshot" })
+  elseif c.shown then
+    bbkos_strip("select>" .. c.idx)
+  else
+    bbkos_strip_open(c)
+  end
+end
+local function bbkos_cycle_go(c)
   local w = c.list[c.idx]
-  if bbkos_group_fade_window then bbkos_group_fade_window(w.address) end
-  if pcall(hl.dispatch, hl.dsp.focus({ window = "address:" .. w.address })) then
+  if bbkos_in_front(c, w) then return end
+  local address = bbkos_entry_address(c, w)
+  if not address then return end
+  if bbkos_group_fade_window then bbkos_group_fade_window(address) end
+  if pcall(hl.dispatch, hl.dsp.focus({ window = "address:" .. address })) then
     hl.dispatch(hl.dsp.window.bring_to_top())
+    bbkos_touch({ address = address })
   end
 end
 function bbkos_cycle_end()
   local c = BBKOS_CYCLE
   BBKOS_CYCLE = nil
-  if c then bbkos_touch(c.list[c.idx]) end
+  if not c then return end
+  if c.shown then
+    bbkos_strip("close")
+    BBKOS_CYCLE_LAST = c
+    hl.timer(function()
+      if BBKOS_CYCLE_LAST == c then BBKOS_CYCLE_LAST = nil end
+    end, { timeout = 300, type = "oneshot" })
+  end
+  bbkos_cycle_go(c)
+end
+-- A click on a card (modules/switcher): that window now; the release that follows finds no cycle. The click comes through a
+-- new hyprctl process, so a release right after it can be handled first: the ended cycle still takes a click for 300 ms.
+function bbkos_cycle_pick(address)
+  local c = BBKOS_CYCLE or BBKOS_CYCLE_LAST
+  if not c then return end
+  for i, w in ipairs(c.list) do
+    if w.address == address then
+      c.idx = i
+      if BBKOS_CYCLE then return bbkos_cycle_end() end
+      BBKOS_CYCLE_LAST = nil
+      return bbkos_cycle_go(c)
+    end
+  end
 end
 """
 

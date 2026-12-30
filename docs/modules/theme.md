@@ -12,7 +12,7 @@ settings.json  --(bbkos-theme: validate, clamp)-->  matugen palette (only if col
                                render in memory (tokens, contrast floors, OKLCH ANSI colours)
                                                       |
               per-file atomic replace into ~/.local/state/bbkos/theme/ (only the files whose text changed)
-   colors.json   hypr-theme.lua   kitty-theme.conf   gtk.css   palette.json   stamp.json
+   colors.json   hypr-theme.lua   kitty-theme.conf   prompt.fish   gtk.css   palette.json   stamp.json
         |               |                 |
  Quickshell        hyprctl reload    SIGUSR1 to kitty
  FileView watch    (and loaded at     (include in kitty.conf)
@@ -26,7 +26,7 @@ settings.json  --(bbkos-theme: validate, clamp)-->  matugen palette (only if col
 | `~/.config/bbkos/settings.json` | yes (Stow package `bbkos-settings`, `--no-folding`; it is a symlink into the repo) | The owner's choices, a `version` field. The tracked file is the owner's live config, not a copy of the defaults |
 | `~/.config/bbkos/matugen.toml` | yes | matugen config: empty `[templates]` plus the seven custom colours (`red green yellow blue magenta cyan warn`, `blend=true`); fallback colour `#7aa2f7` is passed on the command line, not in the file |
 | `~/.config/bbkos/settings.json.bak` | no | Last settings that parsed and applied; the fallback when the file is corrupt |
-| `~/.local/state/bbkos/theme/{colors.json,hypr-theme.lua,kitty-theme.conf}` | no | Generated, rebuilt on demand |
+| `~/.local/state/bbkos/theme/{colors.json,hypr-theme.lua,kitty-theme.conf,prompt.fish}` | no | Generated, rebuilt on demand |
 | `.../theme/palette.json` | no | The last palette, kept so `apply --only shape` does not run matugen again, and the lock screen's wallpaper sample (`lockCell`) |
 | `.../theme/stamp.json` | no | Freshness stamp (section 6) |
 | `.../theme/apply.lock` | no | flock file; one apply at a time, the latest request wins |
@@ -107,6 +107,8 @@ The tool clamps; the UI uses the same ranges. Keys are flat (`windows.shadowEnab
 | `capture.recordCameraSize` / `recordCameraMirror` | medium / true | small, medium, large / bool |
 | `capture.recordQuality` / `recordFps` / `recordDirectory` | very_high / 60 / `~/Videos` | medium, high, very_high, ultra / 30 or 60 / path as `directory` |
 | `terminal.fontSize` / `padding` / `opacity` | 11 / 0 / 1.0 | 8-20 / 0-24 / 0.6-1.0 |
+| `terminal.promptStyle` | card | card, divider, pills, chat, tag, classic (`fish.md`) |
+| `terminal.promptPath` / `promptDuration` / `promptClock` / `promptSpacing` | true | bool |
 | `touchpad.naturalScroll` / `flipX` / `flipY` | false | bool |
 | `touchpad.scrollFactor` | 1.0 | 0.1-2.0 (Hyprland `scroll_factor`) |
 | `touchpad.scrollMethod` | auto | auto (Hyprland default), 2fg, edge, on_button_down, no_scroll |

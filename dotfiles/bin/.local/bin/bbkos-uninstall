@@ -26,7 +26,7 @@ DEFAULT_PROTECTED="quickshell hyprland uwsm kitty thunar vivaldi greetd pipewire
 # night light, theme, camera preview, notifications, the login shell and the dotfile linker).
 DEFAULT_PROTECTED+=" hyprlock hypridle hyprsunset grim slurp cliphist wl-clipboard bluez bluez-utils ddcutil matugen"
 DEFAULT_PROTECTED+=" brightnessctl power-profiles-daemon upower fish stow inotify-tools mpv socat jq libnotify"
-DEFAULT_PROTECTED+=" gpu-screen-recorder tesseract xdg-desktop-portal-hyprland polkit gnome-keyring pipewire-pulse"
+DEFAULT_PROTECTED+=" gpu-screen-recorder tesseract zbar imagemagick xdg-desktop-portal-hyprland polkit gnome-keyring pipewire-pulse"
 PROTECTED=" ${BBKOS_UNINSTALL_PROTECTED:-$DEFAULT_PROTECTED} "
 
 say() {

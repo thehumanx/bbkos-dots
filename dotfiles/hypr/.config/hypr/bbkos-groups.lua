@@ -131,7 +131,7 @@ BBKOS_GROUPS_LIB = lib
 -- Part 2: the Hyprland side. Hooks: a new window opens as its own group; the group in front is remembered per desktop;
 -- when the group in front loses its last window, the desktop's most recent other group comes forward. Functions for
 -- the shell, the bar and the binds (called with `hyprctl eval`): bbkos_group_go, bbkos_group_merge, bbkos_group_take_out,
--- bbkos_group_move_window, bbkos_group_ungroup, bbkos_group_step.
+-- bbkos_group_move_window, bbkos_group_to_monitor, bbkos_group_ungroup, bbkos_group_step.
 --
 -- A Lua global does not survive `hyprctl reload` (measured 2026-12-22), so the state that must (the first-load split
 -- done, the last group in front per desktop) is kept in a file on the runtime tmpfs.
@@ -324,6 +324,72 @@ function bbkos_group_move_window(address, dst)
     local n = lib.desktop_of(name)
     if not n or name == dst or lib.desktop_of(dst) ~= n then return end
     move(w.address, dst, false)
+end
+
+-- Run f with the cursor left where it is: Hyprland warps it on every focus otherwise.
+local function without_warps(f)
+    local before = hl.get_config("cursor.no_warps")
+    hl.config({ cursor = { no_warps = true } })
+    local ok, err = pcall(f)
+    hl.config({ cursor = { no_warps = before } })
+    if not ok then error(err, 0) end
+end
+
+-- A rail card or a group's row dropped outside its rail (docs/specs/2026-12-28-rail-drag-to-monitor-design.md). `home` is the
+-- rail's monitor. When the pointer is on another monitor, the window goes to the desktop shown there: into the group `dst`
+-- (a card it was dropped on), else as a group of its own, in front and focused. Returns false, with nothing done, when the
+-- pointer is on `home` or on no monitor: the rail then does what a drop on its own screen does.
+function bbkos_group_to_monitor(address, home, dst)
+    local mon = hl.get_monitor_at_cursor()
+    if not mon or mon.name == home then return false end
+    local w = hl.get_window("address:" .. tostring(address))
+    local src = ws_name(w)
+    local shown = hl.get_active_workspace(mon)
+    local from, n = lib.desktop_of(src), shown and lib.desktop_of(shown.name)
+    if not from or not n or src == shown.name then return true end
+
+    -- A desktop's groups can be on two monitors (a replug), so a group only counts on its own one. Under a fullscreen window
+    -- (mode 2; 1 is maximized) the rail is covered: a card there was not seen, so it was not aimed at.
+    local taken, on_monitor = {}, {}
+    for _, s in ipairs(hl.get_workspaces() or {}) do
+        taken[s.name] = true
+        on_monitor[s.name] = s.monitor and s.monitor.name
+    end
+    local covered = shown.has_fullscreen and shown.fullscreen_mode == 2
+    local joins = dst and on_monitor[dst] == mon.name and lib.desktop_of(dst) == n and dst ~= src and not covered
+    local name = joins and dst or (#tiled_on(shown.name) == 0 and shown.name) or lib.next_group_name(n, taken)
+
+    -- The last tiled window of a group takes the floating ones along, as a merge does: they would be left with no card. Not
+    -- the pinned ones (the camera overlay, picture-in-picture): they belong to the screen.
+    local emptied = #tiled_on(src, w.address) == 0
+    local moving = { w.address }
+    if emptied then
+        for _, x in ipairs(hl.get_windows({}) or {}) do
+            if ws_name(x) == src and x.address ~= w.address and not x.pinned then moving[#moving + 1] = x.address end
+        end
+    end
+    local src_mon = w.workspace.monitor
+    local src_active = src_mon and hl.get_active_workspace(src_mon)
+    local was_shown = src_active and src_active.name == src
+
+    without_warps(function()
+        -- The target monitor first: a new workspace is made on the monitor in focus. Not focused again when it is already
+        -- shown there (binds.workspace_back_and_forth would leave it).
+        hl.dispatch(hl.dsp.focus({ monitor = mon.name }))
+        if name ~= shown.name then hl.dispatch(hl.dsp.focus({ workspace = sel(name) })) end
+        for _, a in ipairs(moving) do move(a, name, false) end
+        if emptied then
+            state.order[from] = lib.order_drop(state.order[from], src)
+            local wins, mru = snapshot()
+            local here = {}
+            for _, x in ipairs(wins) do if src_mon and on_monitor[x.workspace] == src_mon.name then here[#here + 1] = x end end
+            local other = was_shown and lib.recent_other_group(from, src, here, mru)
+            if other then hl.dispatch(hl.dsp.focus({ workspace = sel(other) })) end
+        end
+        if joins then save_state() else place(n, name) end
+        hl.dispatch(hl.dsp.focus({ window = "address:" .. w.address }))
+    end)
+    return true
 end
 
 -- The next or previous desktop's last group in front (Super+scroll): Hyprland's own "e+1" gets lost among the named group

@@ -60,6 +60,7 @@ Config: `dotfiles/quickshell/.config/quickshell/` (stowed with folding to `~/.co
 | `modules/bar/` | One file per widget: `Workspaces`, `Clock`, `Tray`, `DisplayWidget`, `AudioWidget`, `BluetoothWidget`, `NetworkWidget`, `BatteryWidget`, `NotificationsWidget` (bell), `SettingsWidget` (gear); `Bar.qml` places them (one bar per screen via `Variants`) |
 | `modules/notifications/` | Popup stack + `NotificationCard`, and `NotificationHistoryPanel` / `NotificationHistoryCard` (the sheet; see `notifications.md`) |
 | `modules/osd/Osd.qml` | Volume/brightness indicator |
+| `modules/switcher/Switcher.qml`, `Switcher.js` | The Alt+Tab preview strip (`keybindings.md`, "Preview strip") |
 | `modules/launcher/{Launcher,MenuWindow}.qml`, `Rank.js`, `Commands.js` | The bbkOS menu: apps, web apps, commands, settings pages, calculator, web search (`menu.md`; it replaced the app launcher on 2026-10-23) |
 | `modules/polkit/Polkit.qml` | Polkit authentication agent dialog |
 | `modules/clipboard/Clipboard.qml` | Clipboard history picker |
@@ -70,7 +71,7 @@ Every popup module uses `LazyLoader`: its window exists only while visible.
 
 | IPC target (`qs ipc call ...`) | Used by |
 |---|---|
-| `launcher toggle` / `close` | `Super+R` (`hyprland.lua`, `menu`) |
+| `launcher toggle` / `close` | default `Super+R`; the owner uses `Super+Space` (`keybindings.md`) |
 | `clipboard toggle` | `Super+Shift+V` |
 | `osd brightnessOn <percent> <screen>` / `osd brightness <percent>` | `~/.local/bin/bbkos-brightness` (brightness keys, only when the shell's `keyBrightnessAt` could not take the press; the backlight emits no change events; the bar appears on the named screen, the focused one for the old form) |
 | `display status` / `refresh` / `refreshBrightness NAME` / `setBrightness NAME N` / `keyBrightness NAME up|down|up1|down1` / `keyBrightnessAt X Y up|down|up1|down1` / `setScale` / `setMode` / `setLayout` / `keep` / `revert`; `panel toggleOn PANEL SCREEN` | Display widget (`docs/modules/displays.md`); `bbkos-brightness` calls `keyBrightnessAt` with the pointer position (answers `ok` or ""); only on "" does it run the tool, then `refreshBrightness` |

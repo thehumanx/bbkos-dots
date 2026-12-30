@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# bbkos-preview FILE: a quick look at a file, from Thunar with the space bar (docs/modules/desktop-tools.md, "Quick preview").
+# Shown while the space bar is held (bbkos-preview.lua in the Hyprland config sees it let go and runs --close). Opened from the
+# right-click menu it stays until Space or Esc. One preview at a time. Pictures, video and sound in mpv (Left/Right: the other pictures of the folder, or seek), PDF in
+# zathura, text in a terminal, anything else its details (an archive: what is in it). Nothing is changed or opened for editing.
+# bbkos-preview --setup: give Thunar's "Quick preview" action the space bar (Thunar must be closed: it rewrites the file).
+# Reference: GNOME Sushi (the space bar, the kinds of file); it needs GNOME Files and WebKit, so not used itself.
+set -euo pipefail
+ACTION='<Actions>/ThunarActions/uca-action-1792283569536790-3'
+
+if [ "${1:-}" = --setup ]; then
+    f="${XDG_CONFIG_HOME:-$HOME/.config}/Thunar/accels.scm"
+    grep -qsF "$ACTION" "$f" && grep -F "$ACTION" "$f" | grep -qv '^;' && { echo "the space bar is set already"; exit 0; }
+    if pgrep -xi thunar >/dev/null; then echo "close Thunar first (thunar -q)" >&2; exit 1; fi
+    mkdir -p "$(dirname "$f")"
+    printf '(gtk_accel_path "%s" "space")\n' "$ACTION" >> "$f"
+    echo "the space bar previews the chosen file in Thunar"
+    exit 0
+fi
+
+if [ "${1:-}" = --close ]; then          # --close DIR: the preview that holds DIR/lock, if there is one
+    exec 9>>"${2:?}/lock"
+    flock -n 9 || kill "$(cat "$2/pid")"
+    exit 0
+fi
+
+[ $# -eq 1 ] || { echo "usage: bbkos-preview FILE | --setup" >&2; exit 2; }
+file=$(realpath -- "$1") && [ -e "$file" ] || { echo "no such file: $1" >&2; exit 1; }
+name=${file##*/}
+run=${BBKOS_PREVIEW_DIR:-${XDG_RUNTIME_DIR:?}/bbkos-preview}
+mkdir -p "$run"
+# The viewer inherits the lock and this process id. A held key repeats and starts this again: those end here.
+exec 9>>"$run/lock"
+flock -n 9 || exit 0
+echo $$ > "$run/pid"
+rm -f "$run/key"
+hyprctl eval "bbkos_preview_start('$run')" >/dev/null 2>&1 || true
+key=$(cat "$run/key" 2>/dev/null || echo none)
+[ "$key" != tap ] || exit 0
+space=quit; [ "$key" != held ] || space=ignore          # held: only letting go closes it
+
+player() {
+    printf "SPACE $space"'\nESC quit\nENTER cycle pause\n%s\n' "$1" > "$run/input.conf"; shift
+    exec mpv --no-config --really-quiet --no-terminal --wayland-app-id=bbkos-preview --force-window=yes --autofit-larger=80%x80% \
+        --input-conf="$run/input.conf" --hwdec=auto-safe --keep-open=yes "$@"
+}
+reader() {     # reader FILE: vim, read-only, no settings, history or swap file, and nothing in the text can set options
+    local show=$1
+    if [ "$(stat -Lc %s -- "$show")" -gt 2000000 ]; then       # the start is enough for a look
+        rm -rf "$run/start"; mkdir "$run/start"; head -c 2000000 -- "$show" > "$run/start/$name"; show=$run/start/$name
+    fi
+    local close=close_os_window; [ "$space" = quit ] || close=discard_event
+    exec kitty --class bbkos-preview --title "$name" -o "map space $close" -o 'map escape close_os_window' \
+        -o confirm_os_window_close=0 -o remember_window_size=no -o initial_window_width=110c -o initial_window_height=36c \
+        vim -R -n -N -u NONE -i NONE --cmd 'set nomodeline' -c 'syntax on' -c 'set nomodifiable laststatus=0 noshowcmd mouse=a linebreak' \
+        -c 'nnoremap <Down> <C-e>' -c 'nnoremap <Up> <C-y>' -- "$show"
+}
+
+mime=$(file -b --mime-type -- "$file")
+case "$mime" in
+image/svg*)
+    magick -background none "$file" -resize '1200x1200>' "$run/picture.png" && file=$run/picture.png
+    player '' --vo=wlshm --image-display-duration=inf --title="$name" -- "$file" ;;
+image/*)
+    # The folder's pictures in name order, starting at this one.
+    start=0; list=()
+    while IFS= read -r -d '' f; do
+        [ "$f" = "$file" ] && start=${#list[@]}
+        list+=("$f")
+    done < <(find "${file%/*}/" -maxdepth 1 -type f \( -path "$(printf %s "$file" | sed 's/[][\\*?]/\\&/g')" -o -iname '*.png' -o -iname '*.jpg' \
+             -o -iname '*.jpeg' -o -iname '*.webp' -o -iname '*.gif' -o -iname '*.bmp' -o -iname '*.avif' \) -print0 | sort -zV)
+    player $'RIGHT playlist-next\nLEFT playlist-prev' --vo=wlshm --image-display-duration=inf --loop-file=inf \
+        --title='${filename}' --playlist-start="$start" -- "${list[@]}" ;;
+video/*|audio/*)
+    player $'RIGHT seek 5\nLEFT seek -5' --title="$name" -- "$file" ;;
+application/pdf|application/epub+zip|image/vnd.djvu)
+    [ "$space" = quit ] && z='map <Space> quit' || z='unmap <Space>'
+    printf "$z"'\nmap <Esc> quit\nset window-width 900\nset window-height 1000\nset adjust-open width\n' > "$run/zathurarc"
+    # zathura cannot be given a window class, so the window rule knows the preview by this path in its title.
+    rm -rf "$run/doc"; mkdir "$run/doc"; ln -s -- "$file" "$run/doc/$name"
+    exec zathura --config-dir="$run" -- "$run/doc/$name" ;;
+text/*|application/json|application/xml|application/javascript|application/x-shellscript|application/toml|application/x-ndjson|inode/x-empty)
+    reader "$file" ;;
+*)
+    { echo "$name"; echo; file -b -- "$file" | fold -s -w 100; echo
+      stat -c $'Size      %s bytes\nChanged   %.19y' -- "$file"
+      if [ -d "$file" ]; then echo; ls -A --group-directories-first -- "$file" | head -200
+      else bsdtar -tf "$file" 2>/dev/null | head -500 | sed '1i\\nInside:' || true; fi
+    } > "$run/details.txt"
+    reader "$run/details.txt" ;;
+esac

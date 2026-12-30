@@ -37,7 +37,7 @@ from . import render
 from . import settings as S
 from . import wallpaper as W
 
-GENERATED = ("clipboard.conf", "colors.json", "hypr-binds.lua", "hypr-theme.lua", "hypridle.conf", "hyprlock.conf", "kitty-theme.conf", "gtk.css")
+GENERATED = ("clipboard.conf", "colors.json", "hypr-binds.lua", "hypr-theme.lua", "hypridle.conf", "hyprlock.conf", "kitty-theme.conf", "prompt.fish", "gtk.css")
 PALETTE = "palette.json"
 STAMP = "stamp.json"
 LOCK = "apply.lock"
@@ -165,6 +165,7 @@ def build(s, state_dir, *, only=None, runner=None, image=None, keybinds_path=Non
              "hypridle.conf": render.render_hypridle(s),
              "hyprlock.conf": render.render_hyprlock(s, lock_b),
              "kitty-theme.conf": render.render_kitty_conf(t, s),
+             "prompt.fish": render.render_prompt_fish(t, s),
              "gtk.css": render.render_gtk_css(t, s)}
     doc = {"inputs": inputs, "palette": pal}
     if lock_rec is not None:

@@ -89,7 +89,7 @@ Scope {
             Component { id: audioWidget; BarItem { highlighted: PanelState.isOn("audio", win.modelData.name); AudioWidget { screenName: win.modelData.name } } }
             Component { id: bluetoothWidget; BarItem { active: Bt.available; highlighted: PanelState.isOn("bluetooth", win.modelData.name); BluetoothWidget { screenName: win.modelData.name } } }
             Component { id: networkWidget; BarItem { highlighted: PanelState.isOn("wifi", win.modelData.name); NetworkWidget { screenName: win.modelData.name } } }
-            Component { id: batteryWidget; BarItem { active: Power.present; highlighted: PanelState.isOn("battery", win.modelData.name); BatteryWidget { screenName: win.modelData.name } } }
+            Component { id: batteryWidget; BarItem { active: Power.present; tint: Power.toneColor; highlighted: PanelState.isOn("battery", win.modelData.name); BatteryWidget { screenName: win.modelData.name } } }
             Component { id: notificationsWidget; BarItem { highlighted: PanelState.isOn("notifications", win.modelData.name); NotificationsWidget { screenName: win.modelData.name } } }
             Component { id: recordWidget; BarItem { active: Record.recording; highlighted: PanelState.isOn("record", win.modelData.name); RecordWidget {} } }
             Component { id: privacyWidget; BarItem { active: Privacy.any; PrivacyWidget {} } }

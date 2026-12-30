@@ -5,8 +5,8 @@ import qs.components
 import qs.services
 
 // Displays page: the scale of each enabled monitor (MonitorScaleRow; bbkos-display owns it and every change gets the
-// Keep / Revert prompt, docs/modules/displays.md) and night light (nightlight.*; bbkos-theme writes hyprsunset.conf and runs
-// hyprsunset.service only while the mode is on, docs/modules/nightlight.md). Brightness, resolution and arrangement are in
+// Keep / Revert prompt, docs/modules/displays.md), its refresh rate (MonitorRateRow, 2026-12-24)
+// and night light (nightlight.*; bbkos-theme writes hyprsunset.conf and runs hyprsunset.service only while the mode is on, docs/modules/nightlight.md). Brightness, resolution and arrangement are in
 // the display popup of the bar. Made 2026-10-28 from the Shell page's Displays card and the Night light page.
 SettingsPage {
     note: "Brightness, resolution and where each screen sits are in the display popup of the bar."
@@ -22,6 +22,14 @@ SettingsPage {
         Repeater {
             model: Displays.monitors.filter(m => !m.disabled)
             delegate: MonitorScaleRow { required property var modelData; mon: modelData }
+        }
+    }
+    SettingsSection {
+        title: "Refresh rate"
+        description: "How often the picture is redrawn each second. A change asks you to keep or revert it."
+        Repeater {
+            model: Displays.monitors.filter(m => !m.disabled)
+            delegate: MonitorRateRow { required property var modelData; mon: modelData }
         }
 
         Rectangle {

@@ -23,4 +23,20 @@
 	<patterns>*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif;*.PNG;*.JPG;*.JPEG;*.WEBP;*.BMP;*.GIF</patterns>
 	<image-files/>
 </action>
+<action>
+	<icon>view-reveal-symbolic</icon>
+	<name>Quick preview</name>
+	<submenu></submenu>
+	<unique-id>1792283569536790-3</unique-id>
+	<command>bbkos-preview %f</command>
+	<description>A quick look at the file (space bar); space or Esc closes it</description>
+	<range></range>
+	<patterns>*</patterns>
+	<directories/>
+	<audio-files/>
+	<image-files/>
+	<other-files/>
+	<text-files/>
+	<video-files/>
+</action>
 </actions>

@@ -20,7 +20,7 @@ from bbkos_theme import settings as S  # noqa: E402
 FIX = Path(__file__).resolve().parent / "fixtures"
 FAKE_BIN = FIX / "fake-bin"
 SAMPLE = (FIX / "matugen-sample.json").read_text()
-GENERATED = ("clipboard.conf", "colors.json", "gtk.css", "hypr-binds.lua", "hypr-theme.lua", "hypridle.conf", "hyprlock.conf", "kitty-theme.conf", "palette.json")
+GENERATED = ("clipboard.conf", "colors.json", "gtk.css", "hypr-binds.lua", "hypr-theme.lua", "hypridle.conf", "hyprlock.conf", "kitty-theme.conf", "palette.json", "prompt.fish")
 
 
 def ok_runner(calls):
@@ -247,7 +247,7 @@ class ApplyTest(unittest.TestCase):
         self.assertFalse(e.share.exists())
         self.assertEqual(e.settings.read_bytes(), settings_before)
         self.assertEqual(sorted(p.name for p in out.iterdir()),
-                         ["clipboard.conf", "colors.json", "gtk.css", "hypr-binds.lua", "hypr-theme.lua", "hypridle.conf", "hyprlock.conf", "kitty-theme.conf", "stamp.json"])
+                         ["clipboard.conf", "colors.json", "gtk.css", "hypr-binds.lua", "hypr-theme.lua", "hypridle.conf", "hyprlock.conf", "kitty-theme.conf", "prompt.fish", "stamp.json"])
         json.loads((out / "colors.json").read_text())
 
     def test_update_writes_settings_and_promotes_backup(self):

@@ -55,6 +55,8 @@ class CatalogueTest(unittest.TestCase):
             self.assertEqual(A.ACTIONS[i]["needs"], "omasnap")
         self.assertEqual(A.ACTIONS["record-menu"]["needs"], "bbkos-record")
         self.assertEqual(A.ACTIONS["ocr-text"]["needs"], "bbkos-ocr")
+        self.assertEqual(A.ACTIONS["qr-camera"]["needs"], "zbarimg")
+        self.assertEqual(A.ACTIONS["qr-screen"]["needs"], "zbarimg")
         for i in ("volume-up-precise", "volume-down-precise"):
             self.assertEqual(A.ACTIONS[i]["needs"], "wpctl")
         for i in ("brightness-up-precise", "brightness-down-precise"):
@@ -91,7 +93,7 @@ class CatalogueTest(unittest.TestCase):
     def test_exec_commands_match_fixture(self):
         fixture = FIXTURE.read_text()
         for e in A.CATALOGUE:
-            if e["action"]["type"] == "exec":
+            if e["action"]["type"] == "exec" and e["id"] not in ("qr-camera", "qr-screen"):     # these have no default key
                 self.assertIn('exec_cmd(%s)' % json.dumps(e["action"]["command"]),
                               fixture, e["id"])
 
