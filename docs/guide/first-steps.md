@@ -15,6 +15,7 @@
 6. **`Super + R`** opens the menu. Type an app, a sum such as `12*8`, or a setting such as `blur`.
 7. **`Super + ,`** opens Settings. Go to *Appearance* and choose a wallpaper: everything changes colour.
 8. **Settings > bbkOS > Stage mode, "Active card"**: try *Liquid*, the style in the pictures. New installs start with *Outline*.
+9. **Settings > bbkOS > Grid mode**: turn it off for the rounded look in the pictures. Bar thickness, pills and tint are under *Bar* and *Appearance*.
 
 ## Keys
 
