@@ -59,7 +59,7 @@ Pick a picture and the bar, settings, terminal, GTK apps, lock screen and window
 
 ### Grid mode, or not
 
-One switch turns the bar and rail into flat cells with one-pixel lines, sharp even at fractional scales. Leave it off for the rounded look in the other pictures. New installs start with it on: Settings > bbkOS > Grid mode. Either way, the bar and rail go on any edge.
+One switch turns the bar and rail into flat cells with one-pixel lines, sharp even at fractional scales. It is off to begin with, which is the rounded look in the other pictures: Settings > bbkOS > Grid mode. Either way, the bar and rail go on any edge.
 
 ![The same corner of the desktop with grid mode off, then on](assets/screenshots/layouts.jpg)
 

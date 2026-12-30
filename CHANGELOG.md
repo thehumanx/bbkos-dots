@@ -22,6 +22,7 @@ Run the installer after pulling (`git pull && ./install.sh --no-packages`): this
 
 ### Changed
 
+- **New installs start with a new look:** grid mode off, a slightly floating bar with rounded pills, the Liquid active card, pinned apps on, cards in the order you opened them, and the window title in the bar. If you already use bbkOS, your settings stay as they are.
 - **Hovering a card brightens it** instead of drawing the same outline as the active one.
 - **New terminals use the Card prompt.** Choose Classic to keep starship.
 - **The battery widget has fixed colours:** blue on the charger, green when full, red at 20 % or less.
